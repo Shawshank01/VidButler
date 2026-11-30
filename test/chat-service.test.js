@@ -172,6 +172,88 @@ test('testConnection reports a missing key and never throws', async () => {
     assert.equal(res2.ok, false);
 });
 
+test('Vertex AI Express uses a separate key and checks the chosen model without generating a reply', async () => {
+    const fetchImpl = fakeFetch([{ json: { totalTokens: 2 } }]);
+    const { service, getStored } = await makeService({ fetchImpl });
+    const type = 'vertex-ai';
+    const settings = await service.getSettings();
+    const vertex = settings.providers[type];
+    assert.equal(vertex.label, 'Google Vertex AI Express');
+    assert.equal(vertex.model, 'gemini-3.8-flash');
+    assert.equal(vertex.editableBaseUrl, false);
+    assert.equal(vertex.hasApiKey, false);
+    assert.equal(settings.providers.gemini.hasApiKey, true);
+
+    await assert.rejects(service.setSettings({ providerConfig: { type, baseUrl: 'https://other.example' } }), AiSettingsError);
+    const missing = await service.testConnection({ type });
+    assert.match(missing.message, /Vertex AI Express API key/);
+    assert.equal(fetchImpl.calls.length, 0);
+
+    const model = 'gemini-3.5-flash-lite';
+    const testResult = await service.testConnection({ type, apiKey: 'vertex-key', model });
+    assert.equal(testResult.ok, true);
+    assert.equal((await service.getSettings()).providers[type].hasApiKey, false);
+    assert.equal(getStored().aiProviderConfigs, undefined);
+    const [request] = fetchImpl.calls;
+    assert.equal(request.url, 'https://aiplatform.googleapis.com/v1/publishers/google/models/gemini-3.5-flash-lite:countTokens');
+    assert.equal(request.init.method, 'POST');
+    assert.equal(request.init.headers['x-goog-api-key'], 'vertex-key');
+    assert.deepEqual(request.body.contents, [{ role: 'user', parts: [{ text: 'Connection test' }] }]);
+});
+
+test('Vertex AI Express replays signed tool calls and ordered results using GenerateContent', async () => {
+    function stream(...chunks) {
+        const body = chunks.map((chunk) => `data: ${JSON.stringify(chunk)}\n\n`).join('');
+        return new Response(body, { headers: { 'Content-Type': 'text/event-stream' } });
+    }
+    const thought = { text: 'Internal plan', thought: true };
+    const firstCall = { functionCall: { id: 'list-1', name: 'list_downloads', args: {} }, thoughtSignature: 'signed-function-call' };
+    const secondCall = { functionCall: { name: 'list_downloads', args: {} } };
+    const answer = { text: 'I found clip.mp4.' };
+    const finalSignature = { text: '', thoughtSignature: 'signed-text' };
+    const fetchImpl = fakeFetch([
+        stream(
+            { candidates: [{ content: { role: 'model', parts: [thought, firstCall] } }] },
+            { candidates: [{ content: { role: 'model', parts: [secondCall] }, finishReason: 'STOP' }] }
+        ),
+        stream(
+            { candidates: [{ content: { role: 'model', parts: [answer] } }] },
+            { candidates: [{ content: { role: 'model', parts: [finalSignature] }, finishReason: 'STOP' }] }
+        ),
+        stream({ candidates: [{ content: { role: 'model', parts: [{ text: 'Yes.' }] }, finishReason: 'STOP' }] })
+    ]);
+    const type = 'vertex-ai';
+    const { service, events, dir } = await makeService({
+        fetchImpl,
+        savedSettings: { aiProvider: type, aiProviderConfigs: { [type]: { projectId: 'old-config', thinkingLevel: 'high' } } }
+    });
+    await fs.writeFile(join(dir, 'clip.mp4'), 'x');
+    await service.setApiKey(type, 'vertex-key');
+
+    const result = await service.send('List my files.', { downloadFolder: dir });
+    assert.equal(result.text, 'I found clip.mp4.');
+    assert.deepEqual(events.filter((event) => event.type === 'assistant_delta').map((event) => event.text), [answer.text]);
+    assert.equal(events.filter((event) => event.type === 'tool_result' && event.result.files.some((file) => file.name === 'clip.mp4')).length, 2);
+    assert.equal((await service.send('Are you sure?', { downloadFolder: dir })).text, 'Yes.');
+    const [first, followUp, nextTurn] = fetchImpl.calls;
+    assert.equal(first.url, 'https://aiplatform.googleapis.com/v1/publishers/google/models/gemini-3.8-flash:streamGenerateContent?alt=sse');
+    assert.equal(first.init.headers['x-goog-api-key'], 'vertex-key');
+    assert.equal(first.body.generationConfig.thinkingConfig.thinkingLevel, 'HIGH');
+    assert.ok(first.body.tools[0].functionDeclarations.some((tool) => tool.name === 'list_downloads'));
+    assert.equal(followUp.url, first.url);
+    assert.deepEqual(followUp.body.contents[1], { role: 'model', parts: [thought, firstCall, secondCall] });
+    assert.equal(followUp.body.contents[2].role, 'user');
+    const responses = followUp.body.contents[2].parts.map((part) => part.functionResponse);
+    assert.equal(responses.length, 2);
+    assert.equal(responses[0].id, 'list-1');
+    assert.equal(responses[1].id, undefined);
+    assert.ok(responses.every((response) => response.name === 'list_downloads' && response.response.files.some((file) => file.name === 'clip.mp4')));
+    assert.deepEqual(nextTurn.body.contents.slice(-2), [
+        { role: 'model', parts: [answer, finalSignature] },
+        { role: 'user', parts: [{ text: 'Are you sure?' }] }
+    ]);
+});
+
 // ---------- chat ----------
 
 test('send: a saved Gemini selection still completes a round trip with a real tool call', async () => {

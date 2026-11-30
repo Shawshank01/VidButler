@@ -33,6 +33,10 @@
     // Where to get an API key, per provider (shown as a link under the key field).
     const KEY_HELP: Record<string, { url: string; label: string }> = {
         gemini: { url: 'https://aistudio.google.com/apikey', label: 'geminiKeyHelp' },
+        'vertex-ai': {
+            url: 'https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/start/express-mode/overview#view-and-manage-api-keys',
+            label: 'vertexAiKeyHelp'
+        },
         xai: { url: 'https://console.x.ai', label: 'xaiKeyHelp' },
         cohere: { url: 'https://dashboard.cohere.com/api-keys', label: 'cohereKeyHelp' }
     };
@@ -724,6 +728,7 @@
 
         const notes: Record<string, string> = {
             gemini: 'privacyGemini',
+            'vertex-ai': 'privacyVertexAi',
             xai: 'privacyXai',
             cohere: 'privacyCohere',
             ollama: 'privacyOllama',
@@ -787,11 +792,16 @@
         els.testResult.className = 'ai-test-result';
         els.testResult.textContent = t('testing');
         try {
+            const startedAt = performance.now();
             const result = await api.testConnection(formOverrides());
+            const elapsed = new Intl.NumberFormat(document.documentElement.lang || undefined, {
+                style: 'unit', unit: 'millisecond', maximumFractionDigits: 0
+            }).format(performance.now() - startedAt);
             els.testResult.className = `ai-test-result ${result.ok ? 'ok' : 'fail'}`;
-            els.testResult.textContent = result.ok
+            const message = result.ok
                 ? `✓ ${t('connectionOk')} ${result.message}`.trim()
                 : `✗ ${t('connectionFailed', { detail: result.message })}`;
+            els.testResult.textContent = `${message} (${elapsed})`;
         } catch {
             els.testResult.className = 'ai-test-result fail';
             els.testResult.textContent = '✗ ' + t('testFailed');

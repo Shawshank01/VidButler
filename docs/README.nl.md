@@ -129,6 +129,7 @@ Fragmenten downloaden werkt met online bronnen en vereist FFmpeg. Kies bij een p
 | --- | --- | --- |
 | **Cohere** (standaard, model `command-a-plus-05-2026`) | API-sleutel uit het [Cohere-dashboard](https://dashboard.cohere.com/api-keys) | Meest aanbevolen. Het gratis abonnement volstaat voor dagelijks gebruik. |
 | **Google Gemini** (model `gemini-3.5-flash-lite`) | API-sleutel uit [Google AI Studio](https://aistudio.google.com/apikey) | Dit model heeft een [gratis abonnement](https://aistudio.google.com/docs/pricing#gemini-3.5-flash-lite). Je berichten gaan naar Google. |
+| **Google Vertex AI Express** (`gemini-3.8-flash`) | [Google Cloud Express-API-sleutel](https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/start/express-mode/overview#view-and-manage-api-keys) | Gebruikt de wereldwijde [GenerateContent API v1](https://docs.cloud.google.com/gemini-enterprise-agent-platform/reference/express-mode/api-reference). |
 | **xAI Grok** (model `grok-4.3`) | API-sleutel uit de [xAI-console](https://console.x.ai) | Gebruik het om je steun voor de Rockets te tonen. |
 | **Ollama (lokaal)** | [Ollama](https://ollama.com) moet actief zijn met een model dat hulpmiddelen kan aanroepen, bijvoorbeeld `lfm3:1.7b`. | Met een lokaal model en een lokale server stuurt de app de chatgegevens naar Ollama op je eigen computer. |
 | **OpenAI-compatibel** | Server-URL, modelnaam en meestal een API-sleutel | Werkt met llama.cpp, OpenAI, OpenRouter, Groq, LM Studio en vergelijkbare diensten. |

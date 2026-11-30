@@ -129,6 +129,7 @@ A transferência de excertos funciona com fontes online e requer o FFmpeg. Para 
 | --- | --- | --- |
 | **Cohere** (predefinição, modelo `command-a-plus-05-2026`) | Chave de API do [painel da Cohere](https://dashboard.cohere.com/api-keys) | A opção mais recomendada. O plano gratuito é suficiente para a utilização diária. |
 | **Google Gemini** (modelo `gemini-3.5-flash-lite`) | Chave de API do [Google AI Studio](https://aistudio.google.com/apikey) | Este modelo tem um [nível gratuito](https://aistudio.google.com/docs/pricing#gemini-3.5-flash-lite). As suas mensagens são enviadas para a Google. |
+| **Google Vertex AI Express** (`gemini-3.8-flash`) | [Chave de API do Google Cloud Express](https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/start/express-mode/overview#view-and-manage-api-keys) | Utiliza a [API GenerateContent v1](https://docs.cloud.google.com/gemini-enterprise-agent-platform/reference/express-mode/api-reference) global. |
 | **xAI Grok** (modelo `grok-4.3`) | Chave de API da [consola da xAI](https://console.x.ai) | Utilize-o para mostrar o seu apoio aos Rockets. |
 | **Ollama (local)** | [Ollama](https://ollama.com) em execução com um modelo que suporta chamadas a ferramentas, como `lfm3:1.7b`. | Com o modelo e o servidor locais, a aplicação envia os dados da conversa para o Ollama no seu computador. |
 | **Compatível com OpenAI** | URL do servidor, nome do modelo e, normalmente, uma chave de API | Funciona com llama.cpp, OpenAI, OpenRouter, Groq, LM Studio e serviços semelhantes. |

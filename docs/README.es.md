@@ -129,6 +129,7 @@ Puedes descargar clips de fuentes en línea. Esta función requiere FFmpeg. Para
 | --- | --- | --- |
 | **Cohere** (predeterminado, modelo `command-a-plus-05-2026`) | Clave de API del [panel de Cohere](https://dashboard.cohere.com/api-keys) | La opción más recomendada. El plan gratuito basta para el uso diario. |
 | **Google Gemini** (modelo `gemini-3.5-flash-lite`) | Clave de API de [Google AI Studio](https://aistudio.google.com/apikey) | Este modelo tiene un [nivel gratuito](https://aistudio.google.com/docs/pricing#gemini-3.5-flash-lite). Tus mensajes se envían a Google. |
+| **Google Vertex AI Express** (`gemini-3.8-flash`) | [Clave de API de Google Cloud Express](https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/start/express-mode/overview#view-and-manage-api-keys) | Usa la [API GenerateContent v1](https://docs.cloud.google.com/gemini-enterprise-agent-platform/reference/express-mode/api-reference) global. |
 | **xAI Grok** (modelo `grok-4.3`) | Clave de API de la [consola de xAI](https://console.x.ai) | Úsalo para mostrar tu apoyo a los Rockets. |
 | **Ollama (local)** | [Ollama](https://ollama.com) en ejecución con un modelo que admita llamadas a herramientas, como `lfm3:1.7b`. | Si el modelo y el servidor son locales, la aplicación envía los datos del chat a Ollama en tu equipo. |
 | **Compatible con OpenAI** | URL del servidor, nombre del modelo y, normalmente, una clave de API | Funciona con llama.cpp, OpenAI, OpenRouter, Groq, LM Studio y servicios similares. |

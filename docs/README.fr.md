@@ -129,6 +129,7 @@ Le téléchargement d’extraits fonctionne avec des sources en ligne et nécess
 | --- | --- | --- |
 | **Cohere** (par défaut, modèle `command-a-plus-05-2026`) | Clé API du [tableau de bord Cohere](https://dashboard.cohere.com/api-keys) | Option la plus recommandée. L’offre gratuite suffit pour un usage quotidien. |
 | **Google Gemini** (modèle `gemini-3.5-flash-lite`) | Clé API de [Google AI Studio](https://aistudio.google.com/apikey) | Ce modèle propose une [offre gratuite](https://aistudio.google.com/docs/pricing#gemini-3.5-flash-lite). Vos messages sont envoyés à Google. |
+| **Google Vertex AI Express** (`gemini-3.8-flash`) | [Clé API Google Cloud Express](https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/start/express-mode/overview#view-and-manage-api-keys) | Utilise l’[API GenerateContent v1](https://docs.cloud.google.com/gemini-enterprise-agent-platform/reference/express-mode/api-reference) globale. |
 | **xAI Grok** (modèle `grok-4.3`) | Clé API de la [console xAI](https://console.x.ai) | Utilisez-le pour montrer votre soutien aux Rockets. |
 | **Ollama (local)** | [Ollama](https://ollama.com) doit être lancé avec un modèle qui prend en charge les appels d’outils, par exemple `lfm3:1.7b`. | Avec un modèle et un serveur locaux, l’application envoie les données du chat à Ollama sur votre ordinateur. |
 | **Compatible OpenAI** | URL du serveur, nom du modèle et généralement une clé API | Fonctionne avec llama.cpp, OpenAI, OpenRouter, Groq, LM Studio et des services similaires. |

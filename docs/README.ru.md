@@ -129,6 +129,7 @@ pnpm run build
 | --- | --- | --- |
 | **Cohere** (по умолчанию, модель `command-a-plus-05-2026`) | Ключ API из [панели управления Cohere](https://dashboard.cohere.com/api-keys) | Наиболее рекомендуемый вариант. Бесплатного тарифа достаточно для повседневного использования. |
 | **Google Gemini** (модель `gemini-3.5-flash-lite`) | Ключ API из [Google AI Studio](https://aistudio.google.com/apikey) | У этой модели есть [бесплатный тариф](https://aistudio.google.com/docs/pricing#gemini-3.5-flash-lite). Ваши сообщения отправляются в Google. |
+| **Google Vertex AI Express** (`gemini-3.8-flash`) | [Ключ API Google Cloud Express](https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/start/express-mode/overview#view-and-manage-api-keys) | Использует глобальный [GenerateContent API v1](https://docs.cloud.google.com/gemini-enterprise-agent-platform/reference/express-mode/api-reference). |
 | **xAI Grok** (модель `grok-4.3`) | Ключ API из [консоли xAI](https://console.x.ai) | Используйте его, чтобы поддержать «Рокетс». |
 | **Ollama (локально)** | Запущенная [Ollama](https://ollama.com) с моделью, поддерживающей вызов инструментов, например `lfm3:1.7b`. | При локальной модели и локальном сервере приложение отправляет данные чата в Ollama на вашем компьютере. |
 | **Совместимый с OpenAI** | URL сервера, название модели и, как правило, ключ API | Работает с llama.cpp, OpenAI, OpenRouter, Groq, LM Studio и аналогичными сервисами. |

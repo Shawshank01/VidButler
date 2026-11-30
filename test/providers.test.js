@@ -17,6 +17,31 @@ const TOOLS = [
     }
 ];
 
+test('Vertex AI Express uses non-streaming GenerateContent and returns token usage', async () => {
+    const fetchImpl = fakeFetch([{ json: {
+        candidates: [{ content: { role: 'model', parts: [{ text: 'Summary' }] }, finishReason: 'STOP' }],
+        usageMetadata: { promptTokenCount: 9, thoughtsTokenCount: 5, candidatesTokenCount: 2 }
+    } }]);
+    const provider = createProvider({ type: 'vertex-ai', apiKey: 'key' }, { fetchImpl });
+    const reply = await provider.chat({ system: 'Summarize captions.', messages: [{ role: 'user', text: 'Caption text' }] });
+    assert.equal(reply.text, 'Summary');
+    assert.deepEqual(reply.toolCalls, []);
+    assert.equal(reply.stats.promptTokens, 9);
+    assert.equal(reply.stats.thoughtTokens, 5);
+    assert.equal(reply.stats.outputTokens, 2);
+    assert.equal(fetchImpl.calls[0].url, 'https://aiplatform.googleapis.com/v1/publishers/google/models/gemini-3.8-flash:generateContent');
+    assert.deepEqual(fetchImpl.calls[0].body.systemInstruction, { parts: [{ text: 'Summarize captions.' }] });
+});
+
+test('Vertex AI Express rejects a tool call when its stream ends before completion', async () => {
+    const chunk = { candidates: [{ content: { role: 'model', parts: [{ functionCall: { name: 'list_formats', args: {} } }] } }] };
+    const fetchImpl = async () => new Response(`data: ${JSON.stringify(chunk)}\n\n`, { headers: { 'Content-Type': 'text/event-stream' } });
+    const provider = createProvider({ type: 'vertex-ai', apiKey: 'key' }, { fetchImpl });
+    await assert.rejects(provider.chat({ messages: [{ role: 'user', text: 'List formats' }], onTextDelta: () => {} }), {
+        kind: 'bad_response', message: /before completing/
+    });
+});
+
 /** Build a fake fetch that records requests and returns queued JSON responses. */
 function fakeFetch(responses) {
     const calls = [];

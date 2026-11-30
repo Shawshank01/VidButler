@@ -1,5 +1,6 @@
 import { ProviderError } from '../errors.js';
 import { GeminiProvider, DEFAULT_GEMINI_MODEL, THINKING_LEVELS, DEFAULT_THINKING_LEVEL } from './gemini.ts';
+import { VertexAiProvider, DEFAULT_VERTEX_AI_MODEL, VERTEX_AI_BASE_URL } from './vertex-ai.ts';
 import { OllamaProvider, DEFAULT_OLLAMA_MODEL, DEFAULT_OLLAMA_BASE_URL } from './ollama.ts';
 import { OpenAICompatibleProvider, DEFAULT_OPENAI_BASE_URL } from './openai-compatible.ts';
 import { XaiProvider, DEFAULT_XAI_BASE_URL, DEFAULT_XAI_MODEL, XAI_REASONING_EFFORTS } from './xai.ts';
@@ -20,6 +21,9 @@ interface ProviderCapabilities {
 }
 
 export const DEFAULT_PROVIDER_TYPE = 'cohere';
+const geminiOptions = {
+    thinkingLevel: { choices: THINKING_LEVELS, default: DEFAULT_THINKING_LEVEL, label: 'Gemini thinking level' }
+};
 
 /**
  * Provider types the app knows about, with the defaults the settings UI should pre-fill.
@@ -40,9 +44,16 @@ export const PROVIDER_TYPES: Record<string, ProviderCapabilities> = {
         defaultModel: DEFAULT_GEMINI_MODEL,
         needsApiKey: true,
         editableBaseUrl: false,
-        options: {
-            thinkingLevel: { choices: THINKING_LEVELS, default: DEFAULT_THINKING_LEVEL, label: 'Gemini thinking level' }
-        }
+        options: geminiOptions
+    },
+    'vertex-ai': {
+        label: 'Google Vertex AI Express',
+        defaultModel: DEFAULT_VERTEX_AI_MODEL,
+        defaultBaseUrl: VERTEX_AI_BASE_URL,
+        needsApiKey: true,
+        editableBaseUrl: false,
+        lockedBaseUrlError: MESSAGES.vertexAiFixedUrl,
+        options: geminiOptions
     },
     xai: {
         label: 'xAI Grok',
@@ -92,6 +103,8 @@ export function createProvider(config: ProviderOptions = {}, options: { fetchImp
     switch (type) {
         case 'gemini':
             return new GeminiProvider(common);
+        case 'vertex-ai':
+            return new VertexAiProvider(common);
         case 'xai':
             return new XaiProvider({
                 ...common,
@@ -108,4 +121,4 @@ export function createProvider(config: ProviderOptions = {}, options: { fetchImp
     }
 }
 
-export { CohereProvider, GeminiProvider, OllamaProvider, OpenAICompatibleProvider, XaiProvider };
+export { CohereProvider, GeminiProvider, OllamaProvider, OpenAICompatibleProvider, VertexAiProvider, XaiProvider };

@@ -49,6 +49,14 @@ test('Gemini key help does not describe the API key as free', () => {
     assert.equal(catalog.translate('en', 'geminiKeyHelp'), 'Get a Gemini API key from Google AI Studio');
 });
 
+test('AI connection test displays the elapsed time for the connection request', () => {
+    const handler = aiUi.match(/async function testConnection\(\) \{([\s\S]*?)^ {4}\}/m)?.[1];
+    assert.ok(handler);
+    assert.match(handler, /startedAt = performance\.now\(\);\s+const result = await api\.testConnection\(/);
+    assert.match(handler, /unit: 'millisecond'[\s\S]*?\.format\(performance\.now\(\) - startedAt\)/);
+    assert.match(handler, /els\.testResult\.textContent = `\$\{message\} \(\$\{elapsed\}\)`/);
+});
+
 test('AI empty chat groups examples by section and shows re-encode above Delete', () => {
     assert.match(aiUi, /title.textContent = t\('examplesIntro'\);/);
     const downloads = aiUi.match(/category: 'exampleDownload',\s*items: \[([^\]]*)\]/)?.[1] ?? '';

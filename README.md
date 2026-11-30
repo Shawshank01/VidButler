@@ -129,6 +129,7 @@ Clip downloads work with online sources and require FFmpeg. To clip through a pr
 | --- | --- | --- |
 | **Cohere** (default, model `command-a-plus-05-2026`) | API key from the [Cohere dashboard](https://dashboard.cohere.com/api-keys) | Most recommended. The Free Tier is sufficient for daily use. |
 | **Google Gemini** (model `gemini-3.5-flash-lite`) | API key from [Google AI Studio](https://aistudio.google.com/apikey) | This model has a [free tier](https://aistudio.google.com/docs/pricing#gemini-3.5-flash-lite). Your messages go to Google. |
+| **Google Vertex AI Express** (model `gemini-3.8-flash`) | [Google Cloud Express API key](https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/start/express-mode/overview#view-and-manage-api-keys) | Uses the global [v1 GenerateContent API](https://docs.cloud.google.com/gemini-enterprise-agent-platform/reference/express-mode/api-reference). |
 | **xAI Grok** (model `grok-4.3`) | API key from the [xAI console](https://console.x.ai) | Use it to show your support for the Rockets. |
 | **Ollama (local)** | [Ollama](https://ollama.com) running with a tool-capable model such as `lfm3:1.7b`. | With a local model and local server, the app sends chat data to Ollama on your computer. |
 | **OpenAI-compatible** | Server URL, model name, usually an API key | Works with llama.cpp, OpenAI, OpenRouter, Groq, LM Studio and similar. |
@@ -137,7 +138,7 @@ Choose a model with tool calling for downloads and media operations.
 
 Additional settings:
 
-- **Reasoning effort**: Gemini and xAI expose provider-specific settings. **None** disables reasoning on Grok 4.3 and uses the model's default effort for other xAI models.
+- **Reasoning effort**: Google Gemini, Vertex AI, and xAI expose provider-specific settings. **None** disables reasoning on Grok 4.3 and uses the model's default effort for other xAI models.
 - **Confirmation level**: Choose whether to require approval for *Risky actions only* (default), *Every action*, or *Never*.
 
 For model requests that fail with HTTP 503, the app usually retries once. For HTTP 429, it retries if the provider supplies a valid `Retry-After` delay of up to 60 seconds. For authentication errors, check your key in **AI Settings** and click **Test connection**.
