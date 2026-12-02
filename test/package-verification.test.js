@@ -4,7 +4,23 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import * as asar from '@electron/asar';
+import { configureBuildCommand, createYargs } from 'electron-builder/out/builder.js';
 import { evaluateRenderer, verifyAppArchive, verifyStoreManifest } from '../scripts/verify-package.mjs';
+
+test('the Store workflow passes the Windows SDK version as a builder option', async () => {
+    const workflow = await readFile(new URL('../.github/workflows/build-windows.yml', import.meta.url), 'utf8');
+    const step = workflow.match(/^ {4}- name: Build Microsoft Store package\n((?: {6}\S[^\n]*\n)+)/m)?.[1] ?? '';
+    assert.match(step, /^ {6}shell: bash$/m);
+    const command = step.match(/^ {6}run: pnpm exec electron-builder build (.+)$/m)?.[1];
+    assert(command);
+    for (const arch of ['x64', 'arm64']) {
+        const args = command.replace('${{ matrix.arch }}', arch).split(/\s+/);
+        const options = configureBuildCommand(createYargs()).parseSync(args);
+        assert.deepEqual(options.win, ['appx']);
+        assert.equal(options[arch], true);
+        assert.deepEqual(options.config, { toolsets: { winCodeSign: '1.1.0' } });
+    }
+});
 
 test('the Store smoke check verifies package identity, version and architecture', async () => {
     const { version, build: { appx } } = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));

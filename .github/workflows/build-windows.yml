@@ -94,7 +94,8 @@ jobs:
 
     - name: Build Microsoft Store package
       if: inputs.package == 'store'
-      run: pnpm exec electron-builder build --win appx --${{ matrix.arch }} --publish never -c.toolsets.winCodeSign=1.1.0
+      shell: bash
+      run: pnpm exec electron-builder build --win appx --${{ matrix.arch }} --publish never --config.toolsets.winCodeSign=1.1.0
 
     - name: Smoke-test Microsoft Store package
       if: inputs.package == 'store'
