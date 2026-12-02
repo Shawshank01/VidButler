@@ -1,6 +1,6 @@
 # VidButler Privacy Policy
 
-VidButler is published by Michifumi. For privacy questions or requests, email <VidButler@michifumi.de>.
+VidButler is published by Michifumi.
 
 ## Media downloads and processing
 
