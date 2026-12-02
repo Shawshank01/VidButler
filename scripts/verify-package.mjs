@@ -31,8 +31,19 @@ export function verifyAppArchive(archive) {
     assert.deepEqual(JSON.parse(asar.extractFile(archive, 'tools-versions.json')), toolVersions);
 }
 
+export function verifyStoreManifest(manifest, arch) {
+    const identity = manifest.match(/<Identity\b[^>]*>/)?.[0];
+    assert(identity, 'AppX manifest has no package identity.');
+    const { identityName, publisher, publisherDisplayName } = metadata.build.appx;
+    assert.equal(identity.match(/\bName="([^"]+)"/)?.[1], identityName);
+    assert.equal(identity.match(/\bPublisher="([^"]+)"/)?.[1], publisher);
+    assert.equal(identity.match(/\bProcessorArchitecture="([^"]+)"/)?.[1], arch);
+    assert.equal(identity.match(/\bVersion="([^"]+)"/)?.[1], `${metadata.version.split('-')[0]}.0`);
+    assert.equal(manifest.match(/<PublisherDisplayName>([^<]+)<\/PublisherDisplayName>/)?.[1], publisherDisplayName);
+}
+
 async function locatePackage(target, outputDir, scratch) {
-    const [platform, arch] = target.split('-');
+    const [platform, arch, format] = target.split('-');
     const suffix = arch === 'x64' ? '' : `-${arch}`;
     const { productName } = metadata.build;
     if (platform === 'darwin') {
@@ -42,6 +53,18 @@ async function locatePackage(target, outputDir, scratch) {
         return { executable: join(contents, 'MacOS', productName), resources: join(contents, 'Resources') };
     }
     if (platform === 'win32') {
+        if (format === 'appx') {
+            const appx = join(outputDir, `${productName}-win-${arch}-${metadata.version}.appx`);
+            await execFileAsync('tar.exe', ['-xf', appx, '-C', scratch], { timeout: 120_000 });
+            verifyStoreManifest(await readFile(join(scratch, 'AppxManifest.xml'), 'utf8'), arch);
+            for (const asset of ['StoreLogo.png', 'Square44x44Logo.png', 'Square150x150Logo.png', 'Wide310x150Logo.png']) {
+                const packaged = await readFile(join(scratch, 'assets', asset));
+                const original = await readFile(new URL(`../build/appx/${asset}`, import.meta.url));
+                assert(packaged.equals(original), `Unexpected Store asset: ${asset}`);
+            }
+            const root = join(scratch, 'app');
+            return { executable: join(root, `${productName}.exe`), resources: join(root, 'resources') };
+        }
         const root = join(outputDir, `win${suffix}-unpacked`);
         const installer = join(outputDir, `${productName}-win-${arch}-${metadata.version}.exe`);
         await realpath(installer);
@@ -294,7 +317,8 @@ async function smokePackage(target, outputDir, scratch) {
 
 if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
     const [, , target, outputDir = metadata.build.directories.output] = process.argv;
-    assert(/^(darwin|win32|linux)-(x64|arm64)$/.test(target), 'Usage: node scripts/verify-package.mjs <target> [output-directory]');
+    assert(/^(?:(?:darwin|linux)-(?:x64|arm64)|win32-(?:x64|arm64)(?:-appx)?)$/.test(target),
+        'Usage: node scripts/verify-package.mjs <target> [output-directory]');
     assert(target.startsWith(process.platform + '-'), `Run the ${target} smoke test on its own platform.`);
     const scratch = await mkdtemp(join(tmpdir(), 'vidbutler-package-'));
     try {

@@ -15,6 +15,7 @@ interface AppInfo {
     version: string;
     developer: string;
     isPackaged: boolean;
+    isStoreBuild: boolean;
     bundledTools: Record<string, string>;
     platform: NodeJS.Platform;
 }

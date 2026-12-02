@@ -89,6 +89,7 @@ export class AppUpdateService {
     app,
     updater,
     platform = process.platform,
+    isStoreBuild = false,
     env = process.env,
     log = console,
     fetchImpl = globalThis.fetch,
@@ -96,6 +97,7 @@ export class AppUpdateService {
     this.app = app;
     this.updater = updater;
     this.platform = platform;
+    this.isStoreBuild = isStoreBuild;
     this.env = env;
     this.log = log;
     this.fetchImpl = fetchImpl;
@@ -135,7 +137,7 @@ export class AppUpdateService {
   }
 
   canCheckForUpdates() {
-    if (!this.app?.isPackaged) return false;
+    if (!this.app?.isPackaged || this.isStoreBuild) return false;
     if (this.platform === "darwin" || this.platform === "win32") return true;
     // AppImageUpdater replaces the AppImage named by this environment variable. Extracted
     // Linux builds and source runs cannot update themselves safely.
@@ -143,7 +145,7 @@ export class AppUpdateService {
   }
 
   canInstallUpdate() {
-    if (!this.app?.isPackaged) return false;
+    if (!this.app?.isPackaged || this.isStoreBuild) return false;
     if (this.platform === "win32") return true;
     return this.platform === "linux" && Boolean(this.env.APPIMAGE);
   }
@@ -162,9 +164,10 @@ export class AppUpdateService {
         installSupported: false,
         hasUpdate: false,
         currentVersion: this.getCurrentVersion(),
-        releaseUrl: RELEASES_PAGE_URL,
-        message:
-          "Automatic updates are only available in an installed release build.",
+        releaseUrl: this.isStoreBuild ? "" : RELEASES_PAGE_URL,
+        message: this.isStoreBuild
+          ? "Microsoft Store manages updates for this build."
+          : "Automatic updates are only available in an installed release build.",
       };
     }
 

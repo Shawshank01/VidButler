@@ -4,7 +4,21 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import * as asar from '@electron/asar';
-import { evaluateRenderer, verifyAppArchive } from '../scripts/verify-package.mjs';
+import { evaluateRenderer, verifyAppArchive, verifyStoreManifest } from '../scripts/verify-package.mjs';
+
+test('the Store smoke check verifies package identity, version and architecture', async () => {
+    const { version, build: { appx } } = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
+    const manifest = `<Package>
+        <Identity Name="${appx.identityName}" ProcessorArchitecture="arm64"
+            Publisher="${appx.publisher}" Version="${version.split('-')[0]}.0" />
+        <Properties><PublisherDisplayName>${appx.publisherDisplayName}</PublisherDisplayName></Properties>
+    </Package>`;
+    verifyStoreManifest(manifest, 'arm64');
+    verifyStoreManifest(manifest.replace('arm64', 'x64'), 'x64');
+    assert.throws(() => verifyStoreManifest(manifest, 'x64'), /arm64/);
+    assert.throws(() => verifyStoreManifest(manifest.replace(appx.publisher, 'CN=ms'), 'arm64'), /CN=ms/);
+    assert.throws(() => verifyStoreManifest(manifest.replace(`Version="${version.split('-')[0]}.0"`, 'Version="0.0.0.0"'), 'arm64'), /0\.0\.0\.0/);
+});
 
 test('the release smoke check rejects missing runtime files and packaged TypeScript', async (t) => {
     const scratch = await mkdtemp(join(tmpdir(), 'vidbutler-asar-'));

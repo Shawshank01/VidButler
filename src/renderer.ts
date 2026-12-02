@@ -1390,6 +1390,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                 if (checkDependenciesBtn) {
                     checkDependenciesBtn.style.display = info.isPackaged ? 'none' : '';
                 }
+                if (checkUpdateBtn) checkUpdateBtn.style.display = info.isStoreBuild ? 'none' : '';
             }
         } catch (err) {
             console.error('Failed to load app info:', err);

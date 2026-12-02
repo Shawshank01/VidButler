@@ -2,7 +2,14 @@ name: Build Windows installers
 
 on:
   workflow_dispatch:
-
+    inputs:
+      package:
+        description: Windows package to build
+        type: choice
+        options:
+        - installer
+        - store
+        default: installer
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -27,11 +34,9 @@ jobs:
         - os: windows-latest
           arch: x64
           target: win32-x64
-          builder_args: --win --x64
         - os: windows-11-arm
           arch: arm64
           target: win32-arm64
-          builder_args: --win --arm64
     runs-on: ${{ matrix.os }}
 
     steps:
@@ -69,17 +74,36 @@ jobs:
         "build-tools/${{ matrix.target }}/ffmpeg.exe" -filters 2>&1 | grep -E '[[:space:]]subtitles[[:space:]]'
 
     - name: Build Windows installer
+      if: inputs.package == 'installer'
       env:
         WIN_CSC_LINK: ${{ secrets.WIN_CSC_LINK }}
         WIN_CSC_KEY_PASSWORD: ${{ secrets.WIN_CSC_KEY_PASSWORD }}
-      run: pnpm exec electron-builder build ${{ matrix.builder_args }} --publish never
+      run: pnpm exec electron-builder build --win --${{ matrix.arch }} --publish never
 
     - name: Smoke-test packaged VidButler
+      if: inputs.package == 'installer'
       run: node scripts/verify-package.mjs ${{ matrix.target }}
 
     - name: Upload Windows installer
+      if: inputs.package == 'installer'
       uses: actions/upload-artifact@v7
       with:
         name: windows-${{ matrix.arch }}-installer
         path: dist/
+        if-no-files-found: error
+
+    - name: Build Microsoft Store package
+      if: inputs.package == 'store'
+      run: pnpm exec electron-builder build --win appx --${{ matrix.arch }} --publish never -c.toolsets.winCodeSign=1.1.0
+
+    - name: Smoke-test Microsoft Store package
+      if: inputs.package == 'store'
+      run: node scripts/verify-package.mjs ${{ matrix.target }}-appx
+
+    - name: Upload Microsoft Store package
+      if: inputs.package == 'store'
+      uses: actions/upload-artifact@v7
+      with:
+        name: windows-${{ matrix.arch }}-store
+        path: dist/*.appx
         if-no-files-found: error

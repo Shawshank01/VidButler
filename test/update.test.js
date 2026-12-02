@@ -41,6 +41,7 @@ function createService({
   version = "1.0.0",
   platform = "win32",
   packaged = true,
+  isStoreBuild = false,
   env = {},
   updater,
   fetchImpl,
@@ -49,6 +50,7 @@ function createService({
     app: { isPackaged: packaged, getVersion: () => version },
     updater: updater || new FakeUpdater(),
     platform,
+    isStoreBuild,
     env,
     log: { error: () => {} },
     fetchImpl,
@@ -86,6 +88,23 @@ test("update checks and in-app installation are limited by platform", () => {
   });
   assert.equal(appImage.canCheckForUpdates(), true);
   assert.equal(appImage.canInstallUpdate(), true);
+});
+
+test("Microsoft Store builds leave updates to the Store", async () => {
+  const updater = new FakeUpdater();
+  const service = createService({ updater, isStoreBuild: true });
+
+  assert.equal(service.canCheckForUpdates(), false);
+  assert.equal(service.canInstallUpdate(), false);
+  const result = await service.checkForUpdates();
+  assert.equal(result.supported, false);
+  assert.equal(result.releaseUrl, "");
+  assert.match(result.message, /Microsoft Store/);
+  assert.equal((await service.downloadUpdate()).success, false);
+  assert.equal(service.installUpdate(), false);
+  assert.equal(updater.checkCount, 0);
+  assert.equal(updater.downloadCount, 0);
+  assert.deepEqual(updater.installs, []);
 });
 
 test("macOS checks the release manifest and recommends the Homebrew tap", async () => {

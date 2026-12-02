@@ -45,6 +45,7 @@ function sendEvent<C extends keyof IpcEvents>(sender: WebContents, channel: C, p
 }
 
 const { autoUpdater } = updaterPackage;
+const isStoreBuild = process.windowsStore === true;
 
 // ESM-compatible dirname
 const __filename = fileURLToPath(import.meta.url);
@@ -83,6 +84,7 @@ function getAppUpdateService() {
         appUpdateService = new AppUpdateService({
             app,
             updater: autoUpdater,
+            isStoreBuild,
             log: console
         });
         appUpdateService.onProgress((progress: IpcEvents['app-update-progress']) => {
@@ -420,6 +422,7 @@ handle('get-app-info', async () => {
         version: app.getVersion(),
         developer: 'Michifumi',
         isPackaged: app.isPackaged,
+        isStoreBuild,
         bundledTools,
         platform: process.platform
     };
