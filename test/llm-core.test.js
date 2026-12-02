@@ -201,6 +201,20 @@ test('the system prompt only mentions tools and parameters that exist', async ()
     for (const word of snakeCase) assert.ok(known.has(word), `prompt mentions unknown tool or parameter "${word}"`);
 });
 
+test('the system prompt directs the assistant to decline non-media requests before using tools', async () => {
+    const { buildSystemPrompt } = await import('../src/llm/prompt.js');
+    const prompt = buildSystemPrompt();
+    const scope = prompt.split('\n\n')[1];
+    assert.match(scope, /^Scope:/);
+    assert.match(scope, /Help only with video and audio tasks in VidButler/);
+    assert.match(scope, /For an unrelated request, skip all tool calls and reply briefly in the user’s language/);
+    assert.match(scope, /I can only help with video and audio tasks in VidButler/);
+    assert.match(scope, /decline the unrelated part and help with the media part/);
+    assert.match(scope, /Use the conversation to understand short follow-ups/);
+    assert.match(scope, /Summarizing a specific video or answering what was said in it is in scope/);
+    assert.match(prompt, /When the user asks an in-scope question/);
+});
+
 test('hardsub instructions use one download tool for a video with subtitles at the top', async () => {
     const { getToolDeclarations } = await import('../src/llm/tool-registry.ts');
     const { buildSystemPrompt } = await import('../src/llm/prompt.js');

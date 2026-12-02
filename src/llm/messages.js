@@ -5,6 +5,12 @@ export const MESSAGES = {
     assistantBusy: 'The assistant is still working on the previous request.',
     emptyAnswer: '(The assistant returned an empty answer.)',
     emptyAnswerRetryPrompt: 'Please answer the user\'s request or call the appropriate tool. Do not leave the response empty.',
+    mediaScopePrompt: [
+        '- Help only with video and audio tasks in VidButler, including captions, media files in the download folder, and app setup and troubleshooting.',
+        '- Use the conversation to understand short follow-ups. Summarizing a specific video or answering what was said in it is in scope. Keep those replies grounded in the source.',
+        '- For an unrelated request, skip all tool calls and reply briefly in the user’s language with the equivalent of “I can only help with video and audio tasks in VidButler.”',
+        '- If a request mixes media work with an unrelated task, politely decline the unrelated part and help with the media part.'
+    ].join('\n'),
     geminiStreamInterrupted: 'response stream interrupted',
     geminiStreamIncomplete: 'Gemini ended the stream before completing its response.',
     geminiStreamError: (detail) => detail ? `Gemini reported a streaming error: ${detail}` : 'Gemini reported a streaming error.',
