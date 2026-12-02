@@ -53,6 +53,26 @@ export PKG_CONFIG_LIBDIR="$prefix/lib/pkgconfig:$prefix/share/pkgconfig"
 export PKG_CONFIG_PATH="$PKG_CONFIG_LIBDIR"
 export PKG_CONFIG_SYSROOT_DIR=
 
+zlib_version="$(node -p "require('./tools-versions.json').zlib.version")"
+zlib_sha256="$(node -p "require('./tools-versions.json').zlib.sha256")"
+zlib_archive="$source_dir/zlib-${zlib_version}.tar.xz"
+curl --fail --location --retry 5 --retry-all-errors \
+	--output "$zlib_archive" "https://github.com/madler/zlib/releases/download/v${zlib_version}/zlib-${zlib_version}.tar.xz"
+echo "$zlib_sha256  $zlib_archive" | sha256sum --check
+tar -xf "$zlib_archive" -C "$source_dir"
+cmake -S "$source_dir/zlib-$zlib_version" -B "$build_dir/zlib" -G Ninja \
+	-DCMAKE_SYSTEM_NAME=Windows \
+	-DCMAKE_C_COMPILER="$CC" \
+	-DCMAKE_INSTALL_PREFIX="$prefix" \
+	-DCMAKE_INSTALL_LIBDIR=lib \
+	-DCMAKE_BUILD_TYPE=Release \
+	-DZLIB_BUILD_SHARED=OFF \
+	-DZLIB_BUILD_TESTING=OFF
+cmake --build "$build_dir/zlib"
+cmake --install "$build_dir/zlib"
+# zlib's CMake build names the Windows static archive libzs.a, but zlib.pc lists -lz.
+sed -i 's/ -lz$/ -lzs/' "$prefix/lib/pkgconfig/zlib.pc"
+
 git clone --depth 1 https://github.com/freetype/freetype.git "$source_dir/freetype"
 git clone --depth 1 https://github.com/fribidi/fribidi.git "$source_dir/fribidi"
 git clone --depth 1 https://github.com/harfbuzz/harfbuzz.git "$source_dir/harfbuzz"
@@ -160,6 +180,7 @@ EOF
 		--cross-prefix="$target-" \
 		--enable-cross-compile --cc="$CC" \
 		--enable-gpl --enable-libass --enable-filter=subtitles \
+		--enable-zlib \
 		--enable-static --disable-shared --disable-debug --disable-doc \
 		--pkg-config=pkg-config \
 		--pkg-config-flags="--static" \
@@ -167,7 +188,11 @@ EOF
 		--extra-ldflags="-static -L$prefix/lib" \
 		--extra-libs="-Wl,--start-group $libass_libs -Wl,--end-group"; then
 		echo 'FFmpeg configure failed; relevant configuration log:' >&2
-		grep -n -A12 -B12 -E 'libass|error:|undefined reference|cannot find' ffbuild/config.log >&2 || cat ffbuild/config.log >&2
+		grep -n -A12 -B12 -E 'libass|zlib|error:|undefined reference|cannot find' ffbuild/config.log >&2 || cat ffbuild/config.log >&2
+		exit 1
+	fi
+	if ! grep -Fxq '#define CONFIG_PNG_ENCODER 1' config_components.h; then
+		echo 'FFmpeg needs the PNG encoder for thumbnail embedding.' >&2
 		exit 1
 	fi
 	make -j"$(nproc)"

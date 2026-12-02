@@ -180,6 +180,8 @@ async function smokePackage(target, outputDir, scratch) {
         '-t', '1', '-an', '-c:v', 'mpeg4', '-movflags', '+faststart', fixturePath
     ], { timeout: 30_000 });
     const fixture = await readFile(fixturePath);
+    // A solid 16x16 WebP cover. Only WebP decoding and PNG encoding are needed from FFmpeg.
+    const cover = Buffer.from('UklGRhwAAABXRUJQVlA4TA8AAAAvD8ADAAcQ0f/+ByKi/wEA', 'base64');
     const server = createServer((req, res) => {
         req.resume();
         if (req.method === 'POST' && req.url === '/api/chat') {
@@ -188,6 +190,12 @@ async function smokePackage(target, outputDir, scratch) {
         } else if (req.url === '/fixture.mp4') {
             res.writeHead(200, { 'Content-Type': 'video/mp4', 'Content-Length': fixture.length });
             res.end(req.method === 'HEAD' ? undefined : fixture);
+        } else if (req.url === '/fixture.html') {
+            res.writeHead(200, { 'Content-Type': 'text/html' });
+            res.end('<!doctype html><title>Fixture with cover</title><video src="/fixture.mp4" poster="/cover.webp"></video>');
+        } else if (req.url === '/cover.webp') {
+            res.writeHead(200, { 'Content-Type': 'image/webp', 'Content-Length': cover.length });
+            res.end(req.method === 'HEAD' ? undefined : cover);
         } else {
             res.writeHead(404).end();
         }
@@ -250,17 +258,30 @@ async function smokePackage(target, outputDir, scratch) {
             assert(detected?.installed, `App did not find ${name}`);
             assert.equal(await realpath(detected.path), await realpath(toolPath(name)));
         }
-        const classicArgs = ['--ignore-config', '--no-playlist', '-P', downloadFolder, base + '/fixture.mp4'];
-        const classic = await evaluate('Download the local fixture in Classic mode', `window.electronAPI.runCommand(${JSON.stringify(classicArgs)})`);
+        const classicArgs = ['--ignore-config', '--no-playlist', '-P', downloadFolder];
+        const runClassic = (stage, args) => evaluate(stage, `window.electronAPI.runCommand(${JSON.stringify([...classicArgs, ...args])})`);
+        const classic = await runClassic('Download the local fixture in Classic mode', [base + '/fixture.mp4']);
         assert.equal(classic.success, true, classic.output);
         const saved = (await readdir(downloadFolder)).find((name) => name.endsWith('.mp4'));
         assert(saved, 'Classic download did not produce an MP4.');
         assert.deepEqual(await readFile(join(downloadFolder, saved)), fixture);
+
+        const withCover = await runClassic('Embed a WebP thumbnail in an MP4', [
+            '--embed-thumbnail', '-o', 'with-cover.%(ext)s', base + '/fixture.html'
+        ]);
+        assert.equal(withCover.success, true, withCover.output);
+        const { stdout } = await execFileAsync(toolPath('ffprobe'), [
+            '-v', 'error', '-show_entries', 'stream=codec_name:stream_disposition=attached_pic',
+            '-of', 'json', join(downloadFolder, 'with-cover.mp4')
+        ], { timeout: 30_000 });
+        assert(JSON.parse(stdout).streams.some(({ codec_name, disposition }) =>
+            codec_name === 'png' && disposition.attached_pic === 1), 'The MP4 is missing its embedded PNG cover.');
+
         const { ai, events } = await evaluate('Stream a reply from the local AI fixture', `(${checkAiStreaming.toString()})(${JSON.stringify(downloadFolder)})`);
         assert.equal(ai.ok, true, JSON.stringify(ai));
         assert.equal(ai.text, 'Packaged smoke test passed.');
         assert.deepEqual(events, ['assistant_delta', 'assistant_text']);
-        console.log(`${target}: packaged renderer, bundled tools, Classic download, and AI streaming passed.`);
+        console.log(`${target}: packaged renderer, bundled tools, Classic downloads, thumbnail embedding, and AI streaming passed.`);
     } catch (error) {
         if (output) console.error(output);
         throw error;
