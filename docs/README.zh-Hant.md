@@ -38,6 +38,10 @@ VidButler 是一款以 Electron 打造的跨平台媒體助理，使用 **yt-dlp
 
 ## 安裝
 
+<a href="https://apps.microsoft.com/detail/9n9b5b4kjxk6">
+  <img src="https://get.microsoft.com/images/en-us%20dark.svg" alt="從 Microsoft Store 安裝 VidButler" width="200" />
+</a>
+
 發行的安裝套件包含 yt-dlp、FFmpeg 和 Deno。Apple 晶片 Mac、Arm 版 Windows 或 ARM64 Linux 請選擇 `arm64`。Intel Mac 和大多數採用 Intel 或 AMD 處理器的 Windows 與 Linux 電腦請選擇 `x64`。
 
 ### 方法一：Homebrew（macOS）
@@ -170,9 +174,11 @@ macOS 發行組建採用 ad hoc 簽署，無須 Apple Developer Program 憑證�
 
 ## 更新
 
-macOS 和 Windows 安裝套件版本，以及 Linux AppImage，會在啟動時檢查 GitHub 上的發行版本。
+從 Microsoft Store 安裝的版本透過商店取得更新。
 
-1. 在 **Windows 和 Linux AppImage** 上，選擇 **下載並重新啟動**。應用程式會驗證更新的總和檢查碼、安裝更新，再自動啟動新版本。
+macOS 安裝套件、從 GitHub 安裝的 Windows 版本和 Linux AppImage 會在啟動時檢查 GitHub 上的發行版本。
+
+1. 在**從 GitHub 安裝的 Windows 版本**和 **Linux AppImage** 中，選擇**下載更新**，再依照提示選擇**立即重新啟動**。
 2. 在 **macOS** 上，選擇 **複製 Homebrew 指令**，再將指令貼到「終端機」，以重新整理 tap 並升級。
 
    ```bash

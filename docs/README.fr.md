@@ -38,6 +38,10 @@ Cliquez sur l’icône de VidButler pour ouvrir **À propos de VidButler**, puis
 
 ## Installation
 
+<a href="https://apps.microsoft.com/detail/9n9b5b4kjxk6">
+  <img src="https://get.microsoft.com/images/en-us%20dark.svg" alt="Installer VidButler depuis le Microsoft Store" width="200" />
+</a>
+
 Les versions distribuées incluent yt-dlp, FFmpeg et Deno. Choisissez `arm64` pour Apple Silicon, Windows sur Arm ou Linux ARM64. Choisissez `x64` pour les Mac Intel et la plupart des PC Windows et Linux équipés d’un processeur Intel ou AMD.
 
 ### Méthode 1 — Homebrew (macOS)
@@ -170,9 +174,11 @@ Pour arrêter une tâche en cours, cliquez sur **Annuler l’action**. VidButler
 
 ## Mise à jour
 
-Les versions distribuées pour macOS et Windows et les AppImage Linux vérifient les versions publiées sur GitHub au démarrage.
+Le Microsoft Store met à jour les installations effectuées depuis le Store.
 
-1. Sous **Windows et avec une AppImage Linux**, choisissez **Télécharger et redémarrer**. La somme de contrôle est vérifiée, la mise à jour est installée et la nouvelle version se lance automatiquement.
+Les versions macOS, les installations Windows depuis GitHub et les AppImage Linux vérifient les versions publiées sur GitHub au démarrage.
+
+1. Pour les **installations Windows depuis GitHub** et les **AppImage Linux**, choisissez **Télécharger la mise à jour**, puis **Redémarrer maintenant** lorsque l’application vous le propose.
 2. Sous **macOS**, choisissez **Copier la commande Homebrew**, puis collez-la dans Terminal pour actualiser le tap et installer la nouvelle version.
 
    ```bash

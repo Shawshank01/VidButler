@@ -38,6 +38,10 @@ Klik op het VidButler-pictogram om **Over VidButler** te openen. Kies bij **Taal
 
 ## Installatie
 
+<a href="https://apps.microsoft.com/detail/9n9b5b4kjxk6">
+  <img src="https://get.microsoft.com/images/en-us%20dark.svg" alt="VidButler via de Microsoft Store installeren" width="200" />
+</a>
+
 De installatiepakketten bevatten yt-dlp, FFmpeg en Deno. Kies `arm64` voor Apple Silicon, Windows op Arm of ARM64 Linux. Kies `x64` voor Intel Macs en de meeste Windows- en Linux-pc’s met Intel of AMD.
 
 ### Methode 1 – Homebrew (macOS)
@@ -170,9 +174,11 @@ Klik op **Actie annuleren** om een lopende taak te stoppen. VidButler verwijdert
 
 ## Updaten
 
-De installatiepakketten voor macOS en Windows en Linux AppImages zoeken bij het starten naar GitHub-releases.
+Installaties via de Microsoft Store ontvangen updates via de Store.
 
-1. Kies op **Windows en Linux AppImage** voor **Downloaden en opnieuw starten**. De controlesom wordt geverifieerd, de update wordt geïnstalleerd en de nieuwe versie start automatisch.
+De macOS-pakketten, Windows-installaties via GitHub en Linux AppImages zoeken bij het starten naar GitHub-releases.
+
+1. Kies bij **Windows-installaties via GitHub** en **Linux AppImages** voor **Update downloaden** en daarna, zodra daarom wordt gevraagd, **Nu opnieuw starten**.
 2. Kies op **macOS** voor **Homebrew-opdracht kopiëren**. Plak de opdracht in Terminal om de tap te vernieuwen en de update te installeren.
 
    ```bash

@@ -7,8 +7,8 @@ const docsPath = new URL('../docs/', import.meta.url);
 const read = (path) => readFileSync(path, 'utf8');
 
 function links(markdown) {
-    return [...markdown.matchAll(/\]\(([^)]+)\)|<img\s+src="([^"]+)"/g)]
-        .map(([, target, src]) => target ?? src);
+    return [...markdown.matchAll(/\]\(([^)]+)\)|<(?:a\s+href|img\s+src)="([^"]+)"/g)]
+        .map(([, markdownTarget, htmlTarget]) => markdownTarget ?? htmlTarget);
 }
 
 test('the English README links every translation and the translated READMEs preserve shared resources', () => {
@@ -17,6 +17,9 @@ test('the English README links every translation and the translated READMEs pres
     assert.match(introduction, /^A cross-platform media assistant built with Electron/m);
     assert.match(introduction, /summari[sz]e videos.*captions/i);
     assert.match(introduction, /download clips from online sources by start and end time/i);
+    const storeBadge = /<a href="https:\/\/apps\.microsoft\.com\/detail\/9n9b5b4kjxk6">\s*<img src="https:\/\/get\.microsoft\.com\/images\/en-us%20dark\.svg" alt="[^"]+"[^>]*>\s*<\/a>/;
+    const installation = english.split('\n## Installation\n')[1]?.split('\n## ', 1)[0] ?? '';
+    assert.match(installation, storeBadge);
     const translations = readdirSync(docsPath).filter((name) => /^README\.[\w-]+\.md$/.test(name)).sort();
     const indexed = links(english).filter((link) => link.startsWith('docs/README.'))
         .map((link) => link.slice('docs/'.length)).sort();
@@ -30,6 +33,7 @@ test('the English README links every translation and the translated READMEs pres
         const path = new URL(name, docsPath);
         const markdown = read(path);
         assert.match(markdown, /^# VidButler$/m, name);
+        assert.match(markdown, storeBadge, name);
         assert.ok(links(markdown).includes('../README.md'), name);
         assert.deepEqual(commands(markdown), commands(english), name);
         assert.deepEqual(externalLinks(markdown), externalLinks(english), name);

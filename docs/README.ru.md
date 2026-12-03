@@ -38,6 +38,10 @@ VidButler — кроссплатформенный медиапомощник н
 
 ## Установка
 
+<a href="https://apps.microsoft.com/detail/9n9b5b4kjxk6">
+  <img src="https://get.microsoft.com/images/en-us%20dark.svg" alt="Установить VidButler из Microsoft Store" width="200" />
+</a>
+
 Готовые пакеты включают yt-dlp, FFmpeg и Deno. Выбирайте `arm64` для Apple Silicon, Windows на Arm или Linux ARM64. Выбирайте `x64` для Mac с Intel и большинства компьютеров с Windows или Linux и процессором Intel либо AMD.
 
 ### Способ 1 — Homebrew (macOS)
@@ -170,9 +174,11 @@ pnpm run build
 
 ## Обновление
 
-Готовые сборки для macOS и Windows, а также Linux AppImage проверяют выпуски на GitHub при запуске.
+Версии, установленные из Microsoft Store, обновляются через магазин.
 
-1. В **Windows и Linux AppImage** выберите **Скачать и перезапустить**. Приложение проверит контрольную сумму, установит обновление и автоматически запустит новую версию.
+Сборки для macOS, версии Windows с GitHub и Linux AppImage проверяют выпуски на GitHub при запуске.
+
+1. В **версии Windows с GitHub** и **Linux AppImage** выберите **Скачать обновление**, а затем по запросу приложения нажмите **Перезапустить сейчас**.
 2. В **macOS** выберите **Скопировать команду Homebrew** и вставьте команду в Терминал, чтобы обновить tap и установить новую версию.
 
    ```bash

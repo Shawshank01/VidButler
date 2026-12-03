@@ -38,6 +38,10 @@ VidButler のアイコンをクリックして **VidButler について** を開
 
 ## インストール
 
+<a href="https://apps.microsoft.com/detail/9n9b5b4kjxk6">
+  <img src="https://get.microsoft.com/images/en-us%20dark.svg" alt="Microsoft Store から VidButler をインストール" width="200" />
+</a>
+
 配布パッケージには yt-dlp、FFmpeg、Deno が含まれます。Apple Silicon、Arm 版 Windows、ARM64 Linux には `arm64` を選択してください。Intel Mac と、Intel または AMD 搭載の一般的な Windows・Linux PC には `x64` を選択してください。
 
 ### 方法 1 — Homebrew（macOS）
@@ -170,9 +174,11 @@ Homebrew 版とそのローカルデータを削除するには、VidButler を�
 
 ## アップデート
 
-macOS と Windows の配布パッケージ、および Linux AppImage は起動時に GitHub のリリースを確認します。
+Microsoft Store からインストールした場合は、Store 経由でアップデートされます。
 
-1. **Windows と Linux AppImage** では **ダウンロードして再起動** を選びます。チェックサムを検証してアップデートをインストールし、新しいバージョンを自動で起動します。
+macOS の配布パッケージ、GitHub からインストールした Windows 版、および Linux AppImage は起動時に GitHub のリリースを確認します。
+
+1. **GitHub からインストールした Windows 版**と **Linux AppImage** では、**アップデートをダウンロード** を選び、確認画面が表示されたら **今すぐ再起動** を選びます。
 2. **macOS** では **Homebrew のコマンドをコピー** を選び、ターミナルに貼り付けて tap を更新し、最新版をインストールします。
 
    ```bash

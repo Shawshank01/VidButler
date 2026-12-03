@@ -38,7 +38,13 @@ Click the VidButler icon to open **About**, then use the **Language** picker to 
 
 ## Installation
 
-Packaged releases bundle yt-dlp, FFmpeg, and Deno. Choose `arm64` for Apple Silicon, Windows on Arm, or ARM64 Linux, and `x64` for Intel Macs and most Intel or AMD Windows and Linux PCs.
+<a href="https://apps.microsoft.com/detail/9n9b5b4kjxk6">
+  <img src="https://get.microsoft.com/images/en-us%20dark.svg" alt="Download VidButler from the Microsoft Store" width="200" />
+</a>
+
+The Store selects the package for your Windows PC.
+
+Packaged releases bundle yt-dlp, FFmpeg, and Deno. For GitHub downloads, choose `arm64` for Apple Silicon, Windows on Arm, or ARM64 Linux, and `x64` for Intel Macs and most Intel or AMD Windows and Linux PCs.
 
 ### Method 1: Homebrew (macOS)
 
@@ -170,9 +176,11 @@ To stop an ongoing task, click **Cancel Action**. VidButler removes unfinished F
 
 ## Updating
 
-Packaged macOS and Windows builds and Linux AppImages check GitHub Releases at launch.
+Microsoft Store installations receive updates through the Store.
 
-1. On **Windows and Linux AppImage**, choose **Download Update** to see download progress. Once VidButler verifies the update, choose **Restart Now** to install it or **Later** to keep using the app. To return to the restart prompt, choose **Check for Updates** in About.
+Packaged macOS builds, Windows installations from GitHub, and Linux AppImages check GitHub Releases at launch.
+
+1. On **Windows installations from GitHub** and **Linux AppImage**, choose **Download Update** to see download progress. Once VidButler verifies the update, choose **Restart Now** to install it or **Later** to keep using the app. To return to the restart prompt, choose **Check for Updates** in About.
 2. On **macOS**, choose **Copy Homebrew Command**, then paste the command into Terminal to refresh the tap and upgrade.
 
    ```bash

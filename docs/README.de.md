@@ -38,6 +38,10 @@ Klicke auf das VidButler-Symbol, um **Über VidButler** zu öffnen. Unter **Spra
 
 ## Installation
 
+<a href="https://apps.microsoft.com/detail/9n9b5b4kjxk6">
+  <img src="https://get.microsoft.com/images/en-us%20dark.svg" alt="VidButler aus dem Microsoft Store installieren" width="200" />
+</a>
+
 Die fertigen Pakete enthalten yt-dlp, FFmpeg und Deno. Wähle `arm64` für Apple Silicon, Windows auf Arm oder ARM64-Linux. Verwende `x64` für Intel-Macs und die meisten Windows- und Linux-PCs mit Intel- oder AMD-Prozessor.
 
 ### Methode 1 – Homebrew (macOS)
@@ -170,9 +174,11 @@ Klicke auf **Aktion abbrechen**, um eine laufende Aufgabe zu stoppen. Bei abgebr
 
 ## Updates
 
-Die fertigen Builds für macOS und Windows sowie Linux-AppImages prüfen beim Start die GitHub-Releases.
+Installationen aus dem Microsoft Store erhalten ihre Updates über den Store.
 
-1. Wähle unter **Windows und bei Linux-AppImages** **Herunterladen und neu starten**. Die Prüfsumme des Updates wird überprüft, das Update wird installiert und die neue Version startet automatisch.
+Die fertigen macOS-Builds, Windows-Installationen von GitHub und Linux-AppImages prüfen beim Start die GitHub-Releases.
+
+1. Wähle bei **Windows-Installationen von GitHub** und unter **Linux mit AppImage** zunächst **Update herunterladen** und dann **Jetzt neu starten**.
 2. Wähle unter **macOS** **Homebrew-Befehl kopieren** und füge den Befehl ins Terminal ein, um den Tap zu aktualisieren und das Upgrade auszuführen.
 
    ```bash
