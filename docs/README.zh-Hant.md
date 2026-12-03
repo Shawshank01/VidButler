@@ -38,67 +38,51 @@ VidButler 是一款以 Electron 打造的跨平台媒體助理，使用 **yt-dlp
 
 ## 安裝
 
+### Windows
+
+從 Microsoft Store 安裝（建議；會自動選擇適合的套件）：
+
 <a href="https://apps.microsoft.com/detail/9n9b5b4kjxk6">
   <img src="https://get.microsoft.com/images/en-us%20dark.svg" alt="從 Microsoft Store 安裝 VidButler" width="200" />
 </a>
 
-發行的安裝套件包含 yt-dlp、FFmpeg 和 Deno。Apple 晶片 Mac、Arm 版 Windows 或 ARM64 Linux 請選擇 `arm64`。Intel Mac 和大多數採用 Intel 或 AMD 處理器的 Windows 與 Linux 電腦請選擇 `x64`。
+或執行來自 [GitHub Releases](https://github.com/Shawshank01/Vidbutler/releases) 的 `.exe` 安裝程式。
 
-### 方法一：Homebrew（macOS）
+### macOS
 
-使用 Homebrew 安裝和更新：
+使用 Homebrew 安裝（建議）：
 
 ```bash
 brew install --cask Shawshank01/tap/vidbutler
 ```
 
-### 方法二：直接下載
-
-1. 從 [版本發布頁面](https://github.com/Shawshank01/Vidbutler/releases) 下載最新版本。
-2. 執行適用於你的作業系統的安裝程式：
-   - **macOS:** `.dmg`
-   - **Windows：** `.exe` 安裝程式
-   - **Linux:** `.AppImage`
+或安裝來自 [GitHub Releases](https://github.com/Shawshank01/Vidbutler/releases) 的 `.dmg`。
 
 > [!IMPORTANT]
-> macOS 應用程式使用 ad hoc 簽署，未經 Apple 公證。macOS 可能會阻止從 DMG 直接安裝，建議使用 Homebrew。直接下載的使用者可能需要前往 **系統設定 > 隱私權與安全性** 選擇 **強制打開**，或改為執行 `xattr -cr /Applications/VidButler.app`。
+> macOS 組建採用 ad hoc 簽署且未經公證，系統可能會阻止從 `.dmg` 直接安裝。請使用 Homebrew、在 **系統設定 > 隱私權與安全性** 點擊 **強制打開**，或執行 `xattr -cr /Applications/VidButler.app`。
 
-### 方法三：從原始碼執行
+### Linux
 
-CI 工作流程使用 Node.js 26 和 pnpm 12。執行 `pnpm start` 前，請先安裝 yt-dlp 和 FFmpeg。在 macOS 上執行 `brew install yt-dlp ffmpeg`，在 Ubuntu 或 Debian 上執行 `sudo apt install yt-dlp ffmpeg`。在 Windows 上將這些工具加入 `PATH`。嵌入字幕需要包含 `subtitles` 濾鏡的 FFmpeg 組建，例如 Homebrew 的 `ffmpeg-full`。安裝 Deno 可獲得 [完整的 YouTube 支援](https://github.com/yt-dlp/yt-dlp/wiki/EJS)。
+從 [GitHub Releases](https://github.com/Shawshank01/Vidbutler/releases) 下載並執行 `.AppImage`。
 
-1. 複製儲存庫：
+### 從原始碼執行
 
-   ```bash
-   git clone https://github.com/Shawshank01/Vidbutler.git
-   cd Vidbutler
-   ```
+需要 Node.js 24+、pnpm 12，以及位於 `PATH` 中的 `yt-dlp` 和 `FFmpeg`（macOS 執行 `brew install yt-dlp ffmpeg`；Ubuntu/Debian 執行 `sudo apt install yt-dlp ffmpeg`）。嵌入字幕需要包含 `subtitles` 濾鏡的 FFmpeg 組建（例如 Homebrew 的 `ffmpeg-full`），而獲得 [完整的 YouTube 支援](https://github.com/yt-dlp/yt-dlp/wiki/EJS) 需要 Deno。
 
-2. 安裝相依套件：
+```bash
+git clone https://github.com/Shawshank01/Vidbutler.git
+cd Vidbutler
+pnpm install
+pnpm start
+```
 
-   ```bash
-   pnpm install
-   ```
+*（在 macOS 上，也可以按兩下專案根目錄的 `start.command` 啟動應用程式。）*
 
-3. 啟動應用程式：
-
-   ```bash
-   pnpm start
-   ```
-
-   *（在 macOS 上，也可以按兩下專案根目錄的 `start.command` 來安裝相依套件並啟動應用程式。）*
-
-#### 建置發行套件
-
-為目前的平台建置安裝程式：
+為目前的平台建置安裝程式（輸出至 `dist/`）：
 
 ```bash
 pnpm run build
 ```
-
-安裝程式和執行檔會輸出至 `dist/` 目錄。
-
-macOS 發行組建採用 ad hoc 簽署，無須 Apple Developer Program 憑證。更新後，macOS 可能再次要求取用瀏覽器。若已設定選用的 `WIN_CSC_LINK` 和 `WIN_CSC_KEY_PASSWORD` 機密，則會簽署 Windows 組建。
 
 ## 解除安裝
 

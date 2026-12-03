@@ -38,69 +38,51 @@ Click the VidButler icon to open **About**, then use the **Language** picker to 
 
 ## Installation
 
+### Windows
+
+Install from the Microsoft Store (recommended; selects the right package automatically):
+
 <a href="https://apps.microsoft.com/detail/9n9b5b4kjxk6">
   <img src="https://get.microsoft.com/images/en-us%20dark.svg" alt="Download VidButler from the Microsoft Store" width="200" />
 </a>
 
-The Store selects the package for your Windows PC.
+Or run the `.exe` installer from [GitHub Releases](https://github.com/Shawshank01/Vidbutler/releases).
 
-Packaged releases bundle yt-dlp, FFmpeg, and Deno. For GitHub downloads, choose `arm64` for Apple Silicon, Windows on Arm, or ARM64 Linux, and `x64` for Intel Macs and most Intel or AMD Windows and Linux PCs.
+### macOS
 
-### Method 1: Homebrew (macOS)
-
-Install and update using Homebrew:
+Install with Homebrew (recommended):
 
 ```bash
 brew install --cask Shawshank01/tap/vidbutler
 ```
 
-### Method 2: Direct Download
-
-1. Download the latest release from the [Releases](https://github.com/Shawshank01/Vidbutler/releases) page.
-2. Run the installer for your operating system:
-   - **macOS:** `.dmg`
-   - **Windows:** `.exe` installer
-   - **Linux:** `.AppImage`
+Or install the `.dmg` from [GitHub Releases](https://github.com/Shawshank01/Vidbutler/releases).
 
 > [!IMPORTANT]
-> The macOS app is ad hoc–signed and is not notarised. macOS may block a direct DMG installation. Homebrew is the recommended macOS installation method. Direct-download users may need **Open Anyway** in **System Settings > Privacy & Security**, or as a fallback run `xattr -cr /Applications/VidButler.app`.
+> macOS builds are ad hoc–signed and not notarised, so macOS may block a direct `.dmg` install. Use Homebrew, click **Open Anyway** in **System Settings > Privacy & Security**, or run `xattr -cr /Applications/VidButler.app`.
 
-### Method 3: From Source
+### Linux
 
-The CI workflows use Node.js 26 and pnpm 12. For `pnpm start`, install yt-dlp and FFmpeg on your system. On macOS, run `brew install yt-dlp ffmpeg`. On Ubuntu or Debian, run `sudo apt install yt-dlp ffmpeg`. On Windows, add the tools to your `PATH`. Hardsubbing requires an FFmpeg build with the `subtitles` filter, such as Homebrew's `ffmpeg-full`. Install Deno for full [YouTube support](https://github.com/yt-dlp/yt-dlp/wiki/EJS).
+Download and run the `.AppImage` from [GitHub Releases](https://github.com/Shawshank01/Vidbutler/releases).
 
-1. Clone the repository:
+### From Source
 
-   ```bash
-   git clone https://github.com/Shawshank01/Vidbutler.git
-   cd Vidbutler
-   ```
+Requires Node.js 24+, pnpm 12, `yt-dlp`, and `FFmpeg` on your `PATH` (`brew install yt-dlp ffmpeg` on macOS; `sudo apt install yt-dlp ffmpeg` on Ubuntu/Debian). Hardsubbing requires an FFmpeg build with the `subtitles` filter (such as Homebrew's `ffmpeg-full`), and full [YouTube support](https://github.com/yt-dlp/yt-dlp/wiki/EJS) requires Deno.
 
-2. Install dependencies:
+```bash
+git clone https://github.com/Shawshank01/Vidbutler.git
+cd Vidbutler
+pnpm install
+pnpm start
+```
 
-   ```bash
-   pnpm install
-   ```
+*(On macOS, you can also double-click `start.command` in the project root.)*
 
-3. Start the application:
-
-   ```bash
-   pnpm start
-   ```
-
-   *(On macOS, you can also double-click `start.command` in the project root to install dependencies and launch the app.)*
-
-#### Building Distributables
-
-To build an installer for your current platform:
+To build an installer for your current platform (output to `dist/`):
 
 ```bash
 pnpm run build
 ```
-
-Installers and executables are output to the `dist/` directory.
-
-macOS release builds use ad hoc signing, which requires no Apple Developer Program credentials. macOS may ask for browser access again after an update. Windows signing is used when the optional `WIN_CSC_LINK` and `WIN_CSC_KEY_PASSWORD` secrets are configured.
 
 ## Uninstallation
 

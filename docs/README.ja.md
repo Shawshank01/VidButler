@@ -38,67 +38,51 @@ VidButler のアイコンをクリックして **VidButler について** を開
 
 ## インストール
 
+### Windows
+
+Microsoft Store からインストール（推奨・最適なパッケージが自動選択されます）:
+
 <a href="https://apps.microsoft.com/detail/9n9b5b4kjxk6">
   <img src="https://get.microsoft.com/images/en-us%20dark.svg" alt="Microsoft Store から VidButler をインストール" width="200" />
 </a>
 
-配布パッケージには yt-dlp、FFmpeg、Deno が含まれます。Apple Silicon、Arm 版 Windows、ARM64 Linux には `arm64` を選択してください。Intel Mac と、Intel または AMD 搭載の一般的な Windows・Linux PC には `x64` を選択してください。
+または [GitHub Releases](https://github.com/Shawshank01/Vidbutler/releases) から `.exe` インストーラーを実行します。
 
-### 方法 1 — Homebrew（macOS）
+### macOS
 
-Homebrew でインストールやアップデートを行います。
+Homebrew でインストール（推奨）:
 
 ```bash
 brew install --cask Shawshank01/tap/vidbutler
 ```
 
-### 方法 2 — 直接ダウンロード
-
-1. [リリース](https://github.com/Shawshank01/Vidbutler/releases) ページから最新版をダウンロードします。
-2. 使用している OS 向けのインストーラーを実行します。
-   - **macOS:** `.dmg`
-   - **Windows:** `.exe` インストーラー
-   - **Linux:** `.AppImage`
+または [GitHub Releases](https://github.com/Shawshank01/Vidbutler/releases) から `.dmg` をインストールします。
 
 > [!IMPORTANT]
-> macOS 版はアドホック署名されており、Apple の公証は受けていません。macOS が DMG からの直接インストールをブロックすることがあります。macOS では Homebrew を推奨します。直接ダウンロードした場合、**システム設定 > プライバシーとセキュリティ** で **このまま開く** を選択する必要がある場合があります。代替手段として `xattr -cr /Applications/VidButler.app` を実行することもできます。
+> macOS ビルドはアドホック署名であり公証されていないため、`.dmg` からの直接インストールがブロックされる場合があります。Homebrew を使用するか、**システム設定 > プライバシーとセキュリティ** で **このまま開く** をクリックするか、`xattr -cr /Applications/VidButler.app` を実行してください。
 
-### 方法 3 — ソースコードから起動
+### Linux
 
-CI ワークフローは Node.js 26 と pnpm 12 を使用します。`pnpm start` を実行する前に yt-dlp と FFmpeg をインストールしてください。macOS では `brew install yt-dlp ffmpeg`、Ubuntu または Debian では `sudo apt install yt-dlp ffmpeg` を実行します。Windows ではツールを `PATH` に追加します。字幕の焼き込みには Homebrew の `ffmpeg-full` など、`subtitles` フィルター付きの FFmpeg ビルドが必要です。[YouTube に完全対応する](https://github.com/yt-dlp/yt-dlp/wiki/EJS) には Deno をインストールしてください。
+[GitHub Releases](https://github.com/Shawshank01/Vidbutler/releases) から `.AppImage` をダウンロードして実行します。
 
-1. リポジトリをクローンします。
+### ソースコードから起動
 
-   ```bash
-   git clone https://github.com/Shawshank01/Vidbutler.git
-   cd Vidbutler
-   ```
+Node.js 24+、pnpm 12、および `PATH` 上の `yt-dlp` と `FFmpeg` が必要です（macOS は `brew install yt-dlp ffmpeg`、Ubuntu/Debian は `sudo apt install yt-dlp ffmpeg`）。字幕の焼き込みには `subtitles` フィルター付きの FFmpeg ビルド（Homebrew の `ffmpeg-full` など）が、[YouTube に完全対応する](https://github.com/yt-dlp/yt-dlp/wiki/EJS) には Deno が必要です。
 
-2. 依存関係をインストールします。
+```bash
+git clone https://github.com/Shawshank01/Vidbutler.git
+cd Vidbutler
+pnpm install
+pnpm start
+```
 
-   ```bash
-   pnpm install
-   ```
+*（macOS では、プロジェクトルートにある `start.command` をダブルクリックしても起動できます。）*
 
-3. アプリを起動します。
-
-   ```bash
-   pnpm start
-   ```
-
-   *（macOS では、プロジェクトのルートにある `start.command` をダブルクリックして、依存関係をインストールし、そのままアプリを起動することもできます。）*
-
-#### 配布パッケージのビルド
-
-現在のプラットフォーム向けのインストーラーを作成します。
+現在のプラットフォーム向けインストーラーのビルド（`dist/` に出力）:
 
 ```bash
 pnpm run build
 ```
-
-インストーラーと実行ファイルは `dist/` ディレクトリに出力されます。
-
-macOS リリースにはアドホック署名を使用するため、Apple Developer Program の認証情報は不要です。アップデート後に macOS からブラウザーへのアクセス許可を再度求められる場合があります。Windows ビルドはオプションのシークレット `WIN_CSC_LINK` と `WIN_CSC_KEY_PASSWORD` が設定されている場合に署名されます。
 
 ## アンインストール
 

@@ -38,67 +38,51 @@ VidButler — кроссплатформенный медиапомощник н
 
 ## Установка
 
+### Windows
+
+Установите из Microsoft Store (рекомендуется; подходящий пакет выбирается автоматически):
+
 <a href="https://apps.microsoft.com/detail/9n9b5b4kjxk6">
   <img src="https://get.microsoft.com/images/en-us%20dark.svg" alt="Установить VidButler из Microsoft Store" width="200" />
 </a>
 
-Готовые пакеты включают yt-dlp, FFmpeg и Deno. Выбирайте `arm64` для Apple Silicon, Windows на Arm или Linux ARM64. Выбирайте `x64` для Mac с Intel и большинства компьютеров с Windows или Linux и процессором Intel либо AMD.
+Или запустите установщик `.exe` со страницы [GitHub Releases](https://github.com/Shawshank01/Vidbutler/releases).
 
-### Способ 1 — Homebrew (macOS)
+### macOS
 
-Установка и обновление через Homebrew:
+Установите через Homebrew (рекомендуется):
 
 ```bash
 brew install --cask Shawshank01/tap/vidbutler
 ```
 
-### Способ 2 — Прямое скачивание
-
-1. Скачайте последнюю версию со страницы [выпусков](https://github.com/Shawshank01/Vidbutler/releases).
-2. Запустите установщик для вашей операционной системы:
-   - **macOS:** `.dmg`
-   - **Windows:** установщик `.exe`
-   - **Linux:** `.AppImage`
+Или установите `.dmg` со страницы [GitHub Releases](https://github.com/Shawshank01/Vidbutler/releases).
 
 > [!IMPORTANT]
-> Приложение для macOS подписано подписью ad hoc и не прошло нотариальное заверение Apple. macOS может заблокировать прямую установку из DMG. Рекомендуется устанавливать через Homebrew. При прямом скачивании может понадобиться выбрать **Всё равно открыть** в разделе **Системные настройки > Конфиденциальность и безопасность** или выполнить `xattr -cr /Applications/VidButler.app`.
+> Сборки для macOS подписаны подписью ad hoc и не нотаризованы Apple, поэтому macOS может заблокировать прямую установку из `.dmg`. Используйте Homebrew, нажмите **Всё равно открыть** в **Системные настройки > Конфиденциальность и безопасность** или выполните `xattr -cr /Applications/VidButler.app`.
 
-### Способ 3 — Из исходного кода
+### Linux
 
-Рабочие процессы CI используют Node.js 26 и pnpm 12. Для `pnpm start` установите yt-dlp и FFmpeg. В macOS выполните `brew install yt-dlp ffmpeg`, в Ubuntu или Debian — `sudo apt install yt-dlp ffmpeg`. В Windows добавьте инструменты в `PATH`. Для встраивания субтитров нужна сборка FFmpeg с фильтром `subtitles`, например `ffmpeg-full` из Homebrew. Установите Deno для [полной поддержки YouTube](https://github.com/yt-dlp/yt-dlp/wiki/EJS).
+Скачайте и запустите `.AppImage` со страницы [GitHub Releases](https://github.com/Shawshank01/Vidbutler/releases).
 
-1. Клонируйте репозиторий:
+### Из исходного кода
 
-   ```bash
-   git clone https://github.com/Shawshank01/Vidbutler.git
-   cd Vidbutler
-   ```
+Требуются Node.js 24+, pnpm 12, а также `yt-dlp` и `FFmpeg` в `PATH` (`brew install yt-dlp ffmpeg` в macOS; `sudo apt install yt-dlp ffmpeg` в Ubuntu/Debian). Для встраивания субтитров нужна сборка FFmpeg с фильтром `subtitles` (например, `ffmpeg-full` из Homebrew), а для [полной поддержки YouTube](https://github.com/yt-dlp/yt-dlp/wiki/EJS) требуется Deno.
 
-2. Установите зависимости:
+```bash
+git clone https://github.com/Shawshank01/Vidbutler.git
+cd Vidbutler
+pnpm install
+pnpm start
+```
 
-   ```bash
-   pnpm install
-   ```
+*(В macOS можно также дважды нажать `start.command` в корневом каталоге проекта.)*
 
-3. Запустите приложение:
-
-   ```bash
-   pnpm start
-   ```
-
-   *(В macOS можно дважды нажать `start.command` в корневом каталоге проекта, чтобы установить зависимости и запустить приложение.)*
-
-#### Сборка пакетов
-
-Чтобы создать установщик для текущей платформы:
+Чтобы собрать установщик для текущей платформы (сохраняется в `dist/`):
 
 ```bash
 pnpm run build
 ```
-
-Установщики и исполняемые файлы сохраняются в каталоге `dist/`.
-
-Выпуски для macOS используют подпись ad hoc, для которой не нужны учётные данные Apple Developer Program. После обновления macOS может снова запросить доступ к браузеру. Сборки Windows подписываются, если настроены необязательные секреты `WIN_CSC_LINK` и `WIN_CSC_KEY_PASSWORD`.
 
 ## Удаление
 

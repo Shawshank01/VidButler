@@ -38,67 +38,51 @@ VidButler — кросплатформний медіапомічник на б�
 
 ## Установлення
 
+### Windows
+
+Установіть із Microsoft Store (рекомендовано; автоматично підбирає потрібний пакет):
+
 <a href="https://apps.microsoft.com/detail/9n9b5b4kjxk6">
   <img src="https://get.microsoft.com/images/en-us%20dark.svg" alt="Встановити VidButler з Microsoft Store" width="200" />
 </a>
 
-Готові пакети містять yt-dlp, FFmpeg і Deno. Виберіть `arm64` для Apple Silicon, Windows на Arm або Linux ARM64. Виберіть `x64` для Mac з Intel і більшості комп’ютерів з Windows або Linux та процесором Intel чи AMD.
+Або запустіть інсталятор `.exe` з [GitHub Releases](https://github.com/Shawshank01/Vidbutler/releases).
 
-### Спосіб 1 — Homebrew (macOS)
+### macOS
 
-Установлюйте й оновлюйте програму через Homebrew:
+Установіть через Homebrew (рекомендовано):
 
 ```bash
 brew install --cask Shawshank01/tap/vidbutler
 ```
 
-### Спосіб 2 — Пряме завантаження
-
-1. Завантажте найновішу версію зі сторінки [випусків](https://github.com/Shawshank01/Vidbutler/releases).
-2. Запустіть інсталятор для вашої операційної системи:
-   - **macOS:** `.dmg`
-   - **Windows:** інсталятор `.exe`
-   - **Linux:** `.AppImage`
+Або встановіть `.dmg` з [GitHub Releases](https://github.com/Shawshank01/Vidbutler/releases).
 
 > [!IMPORTANT]
-> Програму для macOS підписано підписом ad hoc, і вона не пройшла нотаризацію в Apple. macOS може заблокувати пряме встановлення з DMG. Рекомендовано встановлювати через Homebrew. Якщо завантажили програму безпосередньо, можливо, доведеться вибрати **Відкрити попри це** в розділі **Системні параметри > Приватність і безпека** або виконати `xattr -cr /Applications/VidButler.app`.
+> Збірки для macOS мають підпис ad hoc і не нотаризовані Apple, тому macOS може заблокувати пряме встановлення з `.dmg`. Використовуйте Homebrew, натисніть **Відкрити попри це** в розділі **Системні параметри > Приватність і безпека** або виконайте `xattr -cr /Applications/VidButler.app`.
 
-### Спосіб 3 — З вихідного коду
+### Linux
 
-Робочі процеси CI використовують Node.js 26 і pnpm 12. Перед запуском `pnpm start` установіть yt-dlp і FFmpeg. У macOS виконайте `brew install yt-dlp ffmpeg`, в Ubuntu або Debian — `sudo apt install yt-dlp ffmpeg`. У Windows додайте інструменти до `PATH`. Для вбудовування субтитрів потрібна збірка FFmpeg із фільтром `subtitles`, наприклад `ffmpeg-full` з Homebrew. Установіть Deno для [повної підтримки YouTube](https://github.com/yt-dlp/yt-dlp/wiki/EJS).
+Завантажте й запустіть `.AppImage` з [GitHub Releases](https://github.com/Shawshank01/Vidbutler/releases).
 
-1. Клонуйте репозиторій:
+### З вихідного коду
 
-   ```bash
-   git clone https://github.com/Shawshank01/Vidbutler.git
-   cd Vidbutler
-   ```
+Потрібні Node.js 24+, pnpm 12, а також `yt-dlp` і `FFmpeg` у `PATH` (`brew install yt-dlp ffmpeg` у macOS; `sudo apt install yt-dlp ffmpeg` в Ubuntu/Debian). Для вбудовування субтитрів потрібна збірка FFmpeg із фільтром `subtitles` (наприклад, `ffmpeg-full` з Homebrew), а для [повної підтримки YouTube](https://github.com/yt-dlp/yt-dlp/wiki/EJS) потрібен Deno.
 
-2. Установіть залежності:
+```bash
+git clone https://github.com/Shawshank01/Vidbutler.git
+cd Vidbutler
+pnpm install
+pnpm start
+```
 
-   ```bash
-   pnpm install
-   ```
+*(У macOS можна також двічі натиснути `start.command` у кореневій папці проєкту.)*
 
-3. Запустіть програму:
-
-   ```bash
-   pnpm start
-   ```
-
-   *(У macOS можна також двічі натиснути `start.command` у кореневій папці проєкту, щоб установити залежності й запустити програму.)*
-
-#### Збирання пакетів
-
-Щоб створити інсталятор для поточної платформи:
+Щоб зібрати інсталятор для поточної платформи (зберігається в `dist/`):
 
 ```bash
 pnpm run build
 ```
-
-Інсталятори й виконувані файли зберігаються в папці `dist/`.
-
-Випуски для macOS використовують підпис ad hoc, для якого не потрібні облікові дані Apple Developer Program. Після оновлення macOS може знову попросити доступ до браузера. Збірки Windows підписуються, якщо налаштовано необов’язкові секрети `WIN_CSC_LINK` і `WIN_CSC_KEY_PASSWORD`.
 
 ## Видалення
 

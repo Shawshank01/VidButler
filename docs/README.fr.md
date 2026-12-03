@@ -38,67 +38,51 @@ Cliquez sur l’icône de VidButler pour ouvrir **À propos de VidButler**, puis
 
 ## Installation
 
+### Windows
+
+Installez depuis le Microsoft Store (recommandé ; sélectionne automatiquement le bon paquet) :
+
 <a href="https://apps.microsoft.com/detail/9n9b5b4kjxk6">
   <img src="https://get.microsoft.com/images/en-us%20dark.svg" alt="Installer VidButler depuis le Microsoft Store" width="200" />
 </a>
 
-Les versions distribuées incluent yt-dlp, FFmpeg et Deno. Choisissez `arm64` pour Apple Silicon, Windows sur Arm ou Linux ARM64. Choisissez `x64` pour les Mac Intel et la plupart des PC Windows et Linux équipés d’un processeur Intel ou AMD.
+Ou lancez le programme d’installation `.exe` depuis [GitHub Releases](https://github.com/Shawshank01/Vidbutler/releases).
 
-### Méthode 1 — Homebrew (macOS)
+### macOS
 
-Installez et mettez à jour l’application avec Homebrew :
+Installez avec Homebrew (recommandé) :
 
 ```bash
 brew install --cask Shawshank01/tap/vidbutler
 ```
 
-### Méthode 2 — Téléchargement direct
-
-1. Téléchargez la dernière version depuis la page [Versions](https://github.com/Shawshank01/Vidbutler/releases).
-2. Lancez le programme d’installation correspondant à votre système :
-   - **macOS:** `.dmg`
-   - **Windows :** programme d’installation `.exe`
-   - **Linux:** `.AppImage`
+Ou installez le `.dmg` depuis [GitHub Releases](https://github.com/Shawshank01/Vidbutler/releases).
 
 > [!IMPORTANT]
-> L’application macOS est signée ad hoc et n’a pas été notariée par Apple. macOS peut bloquer l’installation directe depuis un DMG. L’installation via Homebrew est recommandée. En cas de téléchargement direct, utilisez si nécessaire **Ouvrir quand même** dans **Réglages Système > Confidentialité et sécurité**, ou exécutez `xattr -cr /Applications/VidButler.app` en dernier recours.
+> Les versions macOS sont signées ad hoc et non notariées par Apple, ce qui peut amener macOS à bloquer une installation directe depuis un `.dmg`. Utilisez Homebrew, cliquez sur **Ouvrir quand même** dans **Réglages Système > Confidentialité et sécurité**, ou exécutez `xattr -cr /Applications/VidButler.app`.
 
-### Méthode 3 — Depuis le code source
+### Linux
 
-Les workflows d’intégration continue utilisent Node.js 26 et pnpm 12. Pour lancer `pnpm start`, installez yt-dlp et FFmpeg sur votre système. Sous macOS, exécutez `brew install yt-dlp ffmpeg`. Sous Ubuntu ou Debian, exécutez `sudo apt install yt-dlp ffmpeg`. Sous Windows, ajoutez les outils à votre `PATH`. L’incrustation de sous-titres nécessite une version de FFmpeg dotée du filtre `subtitles`, par exemple `ffmpeg-full` dans Homebrew. Installez Deno pour une [prise en charge complète de YouTube](https://github.com/yt-dlp/yt-dlp/wiki/EJS).
+Téléchargez et lancez l’`.AppImage` depuis [GitHub Releases](https://github.com/Shawshank01/Vidbutler/releases).
 
-1. Clonez le dépôt :
+### Depuis le code source
 
-   ```bash
-   git clone https://github.com/Shawshank01/Vidbutler.git
-   cd Vidbutler
-   ```
+Nécessite Node.js 24+, pnpm 12, `yt-dlp` et `FFmpeg` dans votre `PATH` (`brew install yt-dlp ffmpeg` sous macOS ; `sudo apt install yt-dlp ffmpeg` sous Ubuntu/Debian). L’incrustation de sous-titres nécessite une version de FFmpeg avec le filtre `subtitles` (comme `ffmpeg-full` de Homebrew), et une [prise en charge complète de YouTube](https://github.com/yt-dlp/yt-dlp/wiki/EJS) nécessite Deno.
 
-2. Installez les dépendances :
+```bash
+git clone https://github.com/Shawshank01/Vidbutler.git
+cd Vidbutler
+pnpm install
+pnpm start
+```
 
-   ```bash
-   pnpm install
-   ```
+*(Sous macOS, vous pouvez aussi double-cliquer sur `start.command` à la racine du projet.)*
 
-3. Lancez l’application :
-
-   ```bash
-   pnpm start
-   ```
-
-   *(Sous macOS, vous pouvez aussi double-cliquer sur `start.command` à la racine du projet pour installer les dépendances et lancer l’application.)*
-
-#### Générer les paquets de distribution
-
-Pour créer un programme d’installation pour votre plateforme :
+Pour générer un programme d’installation pour votre plateforme actuelle (sortie dans `dist/`) :
 
 ```bash
 pnpm run build
 ```
-
-Les programmes d’installation et les exécutables sont placés dans le dossier `dist/`.
-
-Les versions macOS sont signées ad hoc et ne nécessitent pas d’identifiants Apple Developer Program. Après une mise à jour, macOS peut vous redemander l’accès au navigateur. Les exécutables Windows sont signés si les secrets facultatifs `WIN_CSC_LINK` et `WIN_CSC_KEY_PASSWORD` sont configurés.
 
 ## Désinstallation
 

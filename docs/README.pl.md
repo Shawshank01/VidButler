@@ -38,67 +38,51 @@ Kliknij ikonę VidButler, aby otworzyć okno **O aplikacji VidButler**. Z listy 
 
 ## Instalacja
 
+### Windows
+
+Zainstaluj ze sklepu Microsoft Store (zalecane; automatycznie dobiera właściwy pakiet):
+
 <a href="https://apps.microsoft.com/detail/9n9b5b4kjxk6">
   <img src="https://get.microsoft.com/images/en-us%20dark.svg" alt="Zainstalować VidButler ze sklepu Microsoft Store" width="200" />
 </a>
 
-Gotowe pakiety zawierają yt-dlp, FFmpeg i Deno. Wybierz `arm64` dla Apple Silicon, Windows na Arm lub Linuksa ARM64. Wybierz `x64` dla Maców z procesorem Intel i większości komputerów z Windows lub Linuksem z procesorem Intel albo AMD.
+Możesz też uruchomić instalator `.exe` z [GitHub Releases](https://github.com/Shawshank01/Vidbutler/releases).
 
-### Metoda 1 – Homebrew (macOS)
+### macOS
 
-Instalacja i aktualizacja przez Homebrew:
+Zainstaluj przez Homebrew (zalecane):
 
 ```bash
 brew install --cask Shawshank01/tap/vidbutler
 ```
 
-### Metoda 2 – Pobieranie bezpośrednie
-
-1. Pobierz najnowszą wersję ze strony [wydań](https://github.com/Shawshank01/Vidbutler/releases).
-2. Uruchom instalator odpowiedni dla Twojego systemu:
-   - **macOS:** `.dmg`
-   - **Windows:** instalator `.exe`
-   - **Linux:** `.AppImage`
+Możesz też zainstalować plik `.dmg` z [GitHub Releases](https://github.com/Shawshank01/Vidbutler/releases).
 
 > [!IMPORTANT]
-> Aplikacja dla macOS jest podpisana ad hoc i nie ma notaryzacji Apple. macOS może zablokować bezpośrednią instalację z pliku DMG. Zalecana jest instalacja przez Homebrew. Przy pobieraniu bezpośrednim może być konieczne wybranie **Otwórz mimo to** w **Ustawienia systemowe > Prywatność i ochrona** lub uruchomienie `xattr -cr /Applications/VidButler.app`.
+> Kompilacje dla macOS są podpisane ad hoc i nie są notaryzowane, więc macOS może zablokować bezpośrednią instalację z pliku `.dmg`. Użyj Homebrew, kliknij **Otwórz mimo to** w **Ustawienia systemowe > Prywatność i ochrona** albo uruchom `xattr -cr /Applications/VidButler.app`.
 
-### Metoda 3 – Z kodu źródłowego
+### Linux
 
-Zadania CI używają Node.js 26 i pnpm 12. Przed uruchomieniem `pnpm start` zainstaluj yt-dlp i FFmpeg. Na macOS użyj `brew install yt-dlp ffmpeg`. Na Ubuntu lub Debianie użyj `sudo apt install yt-dlp ffmpeg`. Na Windows dodaj narzędzia do `PATH`. Wtapianie napisów wymaga kompilacji FFmpeg z filtrem `subtitles`, np. `ffmpeg-full` z Homebrew. Zainstaluj Deno, aby uzyskać [pełną obsługę YouTube](https://github.com/yt-dlp/yt-dlp/wiki/EJS).
+Pobierz i uruchom plik `.AppImage` z [GitHub Releases](https://github.com/Shawshank01/Vidbutler/releases).
 
-1. Sklonuj repozytorium:
+### Z kodu źródłowego
 
-   ```bash
-   git clone https://github.com/Shawshank01/Vidbutler.git
-   cd Vidbutler
-   ```
+Wymaga Node.js 24+, pnpm 12 oraz `yt-dlp` i `FFmpeg` w `PATH` (`brew install yt-dlp ffmpeg` na macOS; `sudo apt install yt-dlp ffmpeg` na Ubuntu/Debianie). Wtapianie napisów wymaga kompilacji FFmpeg z filtrem `subtitles` (np. `ffmpeg-full` z Homebrew), a [pełna obsługa YouTube](https://github.com/yt-dlp/yt-dlp/wiki/EJS) wymaga Deno.
 
-2. Zainstaluj zależności:
+```bash
+git clone https://github.com/Shawshank01/Vidbutler.git
+cd Vidbutler
+pnpm install
+pnpm start
+```
 
-   ```bash
-   pnpm install
-   ```
+*(Na macOS możesz też kliknąć dwukrotnie `start.command` w głównym katalogu projektu.)*
 
-3. Uruchom aplikację:
-
-   ```bash
-   pnpm start
-   ```
-
-   *(Na macOS możesz też kliknąć dwukrotnie `start.command` w głównym katalogu projektu, aby zainstalować zależności i uruchomić aplikację.)*
-
-#### Tworzenie pakietów instalacyjnych
-
-Aby utworzyć instalator dla bieżącej platformy:
+Aby utworzyć instalator dla bieżącej platformy (zapis do `dist/`):
 
 ```bash
 pnpm run build
 ```
-
-Instalatory i pliki wykonywalne trafiają do katalogu `dist/`.
-
-Wydania macOS mają podpis ad hoc i nie wymagają danych dostępowych do Apple Developer Program. Po aktualizacji macOS może ponownie poprosić o dostęp do przeglądarki. Kompilacje Windows są podpisywane, jeśli skonfigurowano opcjonalne sekrety `WIN_CSC_LINK` i `WIN_CSC_KEY_PASSWORD`.
 
 ## Odinstalowanie
 

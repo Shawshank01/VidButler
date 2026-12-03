@@ -38,67 +38,51 @@ Haz clic en el icono de VidButler para abrir **Acerca de VidButler** y usa el se
 
 ## Instalación
 
+### Windows
+
+Instala desde Microsoft Store (recomendado; selecciona el paquete adecuado automáticamente):
+
 <a href="https://apps.microsoft.com/detail/9n9b5b4kjxk6">
   <img src="https://get.microsoft.com/images/en-us%20dark.svg" alt="Instalar VidButler desde Microsoft Store" width="200" />
 </a>
 
-Las versiones empaquetadas incluyen yt-dlp, FFmpeg y Deno. Elige `arm64` para Apple Silicon, Windows en Arm o Linux ARM64. Elige `x64` para los Mac con Intel y la mayoría de los PC Windows y Linux con Intel o AMD.
+O ejecuta el instalador `.exe` desde [GitHub Releases](https://github.com/Shawshank01/Vidbutler/releases).
 
-### Método 1. Homebrew (macOS)
+### macOS
 
-Instala y actualiza con Homebrew:
+Instala con Homebrew (recomendado):
 
 ```bash
 brew install --cask Shawshank01/tap/vidbutler
 ```
 
-### Método 2. Descarga directa
-
-1. Descarga la última versión desde la página de [versiones](https://github.com/Shawshank01/Vidbutler/releases).
-2. Ejecuta el instalador de tu sistema operativo:
-   - **macOS:** `.dmg`
-   - **Windows:** instalador `.exe`
-   - **Linux:** `.AppImage`
+O instala el `.dmg` desde [GitHub Releases](https://github.com/Shawshank01/Vidbutler/releases).
 
 > [!IMPORTANT]
-> La aplicación para macOS tiene una firma ad hoc y carece de certificación notarial de Apple. macOS puede bloquear la instalación directa desde un DMG. Se recomienda usar Homebrew. Si descargas la aplicación directamente, quizá debas elegir **Abrir igualmente** en **Ajustes del Sistema > Privacidad y seguridad** o, como alternativa, ejecutar `xattr -cr /Applications/VidButler.app`.
+> Las compilaciones para macOS tienen firma ad hoc y no están notarizadas por Apple, por lo que macOS puede bloquear una instalación directa desde `.dmg`. Usa Homebrew, haz clic en **Abrir igualmente** en **Ajustes del Sistema > Privacidad y seguridad** o ejecuta `xattr -cr /Applications/VidButler.app`.
 
-### Método 3. Desde el código fuente
+### Linux
 
-Los flujos de integración continua usan Node.js 26 y pnpm 12. Para ejecutar `pnpm start`, instala yt-dlp y FFmpeg en tu sistema. En macOS, ejecuta `brew install yt-dlp ffmpeg`. En Ubuntu o Debian, ejecuta `sudo apt install yt-dlp ffmpeg`. En Windows, añade las herramientas a `PATH`. Para incrustar subtítulos se necesita una compilación de FFmpeg con el filtro `subtitles`, como `ffmpeg-full` de Homebrew. Instala Deno para disponer de [compatibilidad completa con YouTube](https://github.com/yt-dlp/yt-dlp/wiki/EJS).
+Descarga y ejecuta el `.AppImage` desde [GitHub Releases](https://github.com/Shawshank01/Vidbutler/releases).
 
-1. Clona el repositorio:
+### Desde el código fuente
 
-   ```bash
-   git clone https://github.com/Shawshank01/Vidbutler.git
-   cd Vidbutler
-   ```
+Requiere Node.js 24+, pnpm 12, `yt-dlp` y `FFmpeg` en tu `PATH` (`brew install yt-dlp ffmpeg` en macOS; `sudo apt install yt-dlp ffmpeg` en Ubuntu/Debian). Incrustar subtítulos requiere una compilación de FFmpeg con el filtro `subtitles` (como `ffmpeg-full` de Homebrew), y la [compatibilidad completa con YouTube](https://github.com/yt-dlp/yt-dlp/wiki/EJS) requiere Deno.
 
-2. Instala las dependencias:
+```bash
+git clone https://github.com/Shawshank01/Vidbutler.git
+cd Vidbutler
+pnpm install
+pnpm start
+```
 
-   ```bash
-   pnpm install
-   ```
+*(En macOS también puedes hacer doble clic en `start.command`, en la raíz del proyecto.)*
 
-3. Inicia la aplicación:
-
-   ```bash
-   pnpm start
-   ```
-
-   *(En macOS también puedes hacer doble clic en `start.command`, en la raíz del proyecto, para instalar las dependencias e iniciar la aplicación.)*
-
-#### Generar paquetes de distribución
-
-Para generar un instalador para tu plataforma:
+Para generar un instalador para tu plataforma actual (salida en `dist/`):
 
 ```bash
 pnpm run build
 ```
-
-Los instaladores y ejecutables se guardan en el directorio `dist/`.
-
-Las versiones de macOS usan una firma ad hoc y no requieren credenciales del Apple Developer Program. Tras una actualización, macOS puede volver a pedir permiso para acceder al navegador. Los ejecutables de Windows se firman si están configurados los secretos opcionales `WIN_CSC_LINK` y `WIN_CSC_KEY_PASSWORD`.
 
 ## Desinstalación
 

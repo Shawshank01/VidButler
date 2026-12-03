@@ -38,67 +38,51 @@ Klik op het VidButler-pictogram om **Over VidButler** te openen. Kies bij **Taal
 
 ## Installatie
 
+### Windows
+
+Installeer via de Microsoft Store (aanbevolen; kiest automatisch het juiste pakket):
+
 <a href="https://apps.microsoft.com/detail/9n9b5b4kjxk6">
   <img src="https://get.microsoft.com/images/en-us%20dark.svg" alt="VidButler via de Microsoft Store installeren" width="200" />
 </a>
 
-De installatiepakketten bevatten yt-dlp, FFmpeg en Deno. Kies `arm64` voor Apple Silicon, Windows op Arm of ARM64 Linux. Kies `x64` voor Intel Macs en de meeste Windows- en Linux-pc’s met Intel of AMD.
+Of voer het `.exe`-installatieprogramma uit vanaf [GitHub Releases](https://github.com/Shawshank01/Vidbutler/releases).
 
-### Methode 1 – Homebrew (macOS)
+### macOS
 
-Installeer en werk bij via Homebrew:
+Installeer met Homebrew (aanbevolen):
 
 ```bash
 brew install --cask Shawshank01/tap/vidbutler
 ```
 
-### Methode 2 – Direct downloaden
-
-1. Download de nieuwste versie van de pagina met [releases](https://github.com/Shawshank01/Vidbutler/releases).
-2. Voer het installatieprogramma voor je besturingssysteem uit:
-   - **macOS:** `.dmg`
-   - **Windows:** `.exe`-installatieprogramma
-   - **Linux:** `.AppImage`
+Of installeer de `.dmg` vanaf [GitHub Releases](https://github.com/Shawshank01/Vidbutler/releases).
 
 > [!IMPORTANT]
-> De macOS-app heeft een ad-hocondertekening en is niet door Apple genotariseerd. macOS kan een directe installatie vanuit een DMG blokkeren. Homebrew is de aanbevolen installatiemethode. Bij een directe download moet je mogelijk kiezen voor **Open toch** in **Systeeminstellingen > Privacy en beveiliging** of als alternatief `xattr -cr /Applications/VidButler.app` uitvoeren.
+> macOS-builds hebben een ad-hocondertekening en zijn niet genotariseerd, waardoor macOS een directe `.dmg`-installatie kan blokkeren. Gebruik Homebrew, klik op **Open toch** in **Systeeminstellingen > Privacy en beveiliging**, of voer `xattr -cr /Applications/VidButler.app` uit.
 
-### Methode 3 – Vanuit de broncode
+### Linux
 
-De CI-workflows gebruiken Node.js 26 en pnpm 12. Installeer yt-dlp en FFmpeg op je systeem voordat je `pnpm start` uitvoert. Gebruik `brew install yt-dlp ffmpeg` op macOS en `sudo apt install yt-dlp ffmpeg` op Ubuntu of Debian. Voeg de hulpmiddelen op Windows toe aan je `PATH`. Ondertiteling inbranden vereist een FFmpeg-build met het filter `subtitles`, zoals `ffmpeg-full` van Homebrew. Installeer Deno voor [volledige YouTube-ondersteuning](https://github.com/yt-dlp/yt-dlp/wiki/EJS).
+Download en start de `.AppImage` vanaf [GitHub Releases](https://github.com/Shawshank01/Vidbutler/releases).
 
-1. Kloon de repository:
+### Vanuit de broncode
 
-   ```bash
-   git clone https://github.com/Shawshank01/Vidbutler.git
-   cd Vidbutler
-   ```
+Vereist Node.js 24+, pnpm 12, `yt-dlp` en `FFmpeg` in je `PATH` (`brew install yt-dlp ffmpeg` op macOS; `sudo apt install yt-dlp ffmpeg` op Ubuntu/Debian). Ondertiteling inbranden vereist een FFmpeg-build met het filter `subtitles` (zoals `ffmpeg-full` van Homebrew) en [volledige YouTube-ondersteuning](https://github.com/yt-dlp/yt-dlp/wiki/EJS) vereist Deno.
 
-2. Installeer de afhankelijkheden:
+```bash
+git clone https://github.com/Shawshank01/Vidbutler.git
+cd Vidbutler
+pnpm install
+pnpm start
+```
 
-   ```bash
-   pnpm install
-   ```
+*(Op macOS kun je ook dubbelklikken op `start.command` in de hoofdmap van het project.)*
 
-3. Start de toepassing:
-
-   ```bash
-   pnpm start
-   ```
-
-   *(Op macOS kun je ook dubbelklikken op `start.command` in de hoofdmap van het project om de afhankelijkheden te installeren en de app te starten.)*
-
-#### Installatiepakketten bouwen
-
-Zo maak je een installatieprogramma voor het huidige platform:
+Om een installatieprogramma voor je huidige platform te bouwen (uitvoer in `dist/`):
 
 ```bash
 pnpm run build
 ```
-
-Installatieprogramma’s en uitvoerbare bestanden komen in de map `dist/` terecht.
-
-macOS-releases zijn ad hoc ondertekend en vereisen geen inloggegevens voor het Apple Developer Program. Na een update kan macOS opnieuw om browsertoegang vragen. Windows-builds worden ondertekend als de optionele geheimen `WIN_CSC_LINK` en `WIN_CSC_KEY_PASSWORD` zijn ingesteld.
 
 ## Verwijderen
 

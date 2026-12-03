@@ -38,67 +38,51 @@ Klicke auf das VidButler-Symbol, um **Über VidButler** zu öffnen. Unter **Spra
 
 ## Installation
 
+### Windows
+
+Über den Microsoft Store installieren (empfohlen; wählt automatisch das passende Paket):
+
 <a href="https://apps.microsoft.com/detail/9n9b5b4kjxk6">
   <img src="https://get.microsoft.com/images/en-us%20dark.svg" alt="VidButler aus dem Microsoft Store installieren" width="200" />
 </a>
 
-Die fertigen Pakete enthalten yt-dlp, FFmpeg und Deno. Wähle `arm64` für Apple Silicon, Windows auf Arm oder ARM64-Linux. Verwende `x64` für Intel-Macs und die meisten Windows- und Linux-PCs mit Intel- oder AMD-Prozessor.
+Oder lade das `.exe`-Installationsprogramm von [GitHub Releases](https://github.com/Shawshank01/Vidbutler/releases) herunter.
 
-### Methode 1 – Homebrew (macOS)
+### macOS
 
-Installation und Updates über Homebrew:
+Über Homebrew installieren (empfohlen):
 
 ```bash
 brew install --cask Shawshank01/tap/vidbutler
 ```
 
-### Methode 2 – Direkter Download
-
-1. Lade die aktuelle Version von der Seite [Releases](https://github.com/Shawshank01/Vidbutler/releases) herunter.
-2. Führe das Installationsprogramm für dein Betriebssystem aus:
-   - **macOS:** `.dmg`
-   - **Windows:** Installationsprogramm `.exe`
-   - **Linux:** `.AppImage`
+Oder installiere die `.dmg`-Datei von [GitHub Releases](https://github.com/Shawshank01/Vidbutler/releases).
 
 > [!IMPORTANT]
-> Die macOS-App ist ad hoc signiert und wurde nicht von Apple notarisiert. macOS kann die direkte Installation aus einer DMG blockieren. Empfohlen wird die Installation über Homebrew. Beim Direktdownload musst du gegebenenfalls unter **Systemeinstellungen > Datenschutz & Sicherheit** auf **Dennoch öffnen** klicken oder ersatzweise `xattr -cr /Applications/VidButler.app` ausführen.
+> macOS-Builds sind ad hoc signiert und nicht von Apple notarisiert, sodass macOS eine direkte `.dmg`-Installation blockieren kann. Nutze Homebrew, klicke unter **Systemeinstellungen > Datenschutz & Sicherheit** auf **Dennoch öffnen** oder führe `xattr -cr /Applications/VidButler.app` aus.
 
-### Methode 3 – Aus dem Quellcode
+### Linux
 
-Die CI-Workflows nutzen Node.js 26 und pnpm 12. Installiere für `pnpm start` zunächst yt-dlp und FFmpeg. Unter macOS verwende `brew install yt-dlp ffmpeg`, unter Ubuntu oder Debian `sudo apt install yt-dlp ffmpeg`. Füge die Werkzeuge unter Windows deinem `PATH` hinzu. Zum Einbrennen von Untertiteln brauchst du einen FFmpeg-Build mit dem Filter `subtitles`, etwa `ffmpeg-full` von Homebrew. Installiere Deno für die vollständige [YouTube-Unterstützung](https://github.com/yt-dlp/yt-dlp/wiki/EJS).
+Lade die `.AppImage`-Datei von [GitHub Releases](https://github.com/Shawshank01/Vidbutler/releases) herunter und führe sie aus.
 
-1. Klone das Repository:
+### Aus dem Quellcode
 
-   ```bash
-   git clone https://github.com/Shawshank01/Vidbutler.git
-   cd Vidbutler
-   ```
+Erfordert Node.js 24+, pnpm 12 sowie `yt-dlp` und `FFmpeg` im `PATH` (`brew install yt-dlp ffmpeg` unter macOS; `sudo apt install yt-dlp ffmpeg` unter Ubuntu/Debian). Zum Einbrennen von Untertiteln wird ein FFmpeg-Build mit dem Filter `subtitles` benötigt (z. B. `ffmpeg-full` von Homebrew) und für vollständige [YouTube-Unterstützung](https://github.com/yt-dlp/yt-dlp/wiki/EJS) Deno.
 
-2. Installiere die Abhängigkeiten:
+```bash
+git clone https://github.com/Shawshank01/Vidbutler.git
+cd Vidbutler
+pnpm install
+pnpm start
+```
 
-   ```bash
-   pnpm install
-   ```
+*(Unter macOS kannst du auch im Projektstamm auf `start.command` doppelklicken.)*
 
-3. Starte die Anwendung:
-
-   ```bash
-   pnpm start
-   ```
-
-   *(Unter macOS kannst du auch im Projektstamm auf `start.command` doppelklicken, um die Abhängigkeiten zu installieren und die App zu starten.)*
-
-#### Installationspakete erstellen
-
-So erstellst du ein Installationspaket für deine Plattform:
+Um ein Installationspaket für deine Plattform zu erstellen (Ausgabe in `dist/`):
 
 ```bash
 pnpm run build
 ```
-
-Installationsprogramme und ausführbare Dateien landen im Verzeichnis `dist/`.
-
-macOS-Release-Builds sind ad hoc signiert und benötigen keinen Zugang zum Apple Developer Program. Nach einem Update fragt macOS möglicherweise erneut nach Browserzugriff. Windows-Builds werden signiert, wenn die optionalen Secrets `WIN_CSC_LINK` und `WIN_CSC_KEY_PASSWORD` eingerichtet sind.
 
 ## Deinstallation
 
