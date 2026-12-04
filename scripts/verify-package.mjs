@@ -34,12 +34,16 @@ export function verifyAppArchive(archive) {
 export function verifyStoreManifest(manifest, arch) {
     const identity = manifest.match(/<Identity\b[^>]*>/)?.[0];
     assert(identity, 'AppX manifest has no package identity.');
-    const { identityName, publisher, publisherDisplayName } = metadata.build.appx;
+    const { identityName, publisher, publisherDisplayName, languages } = metadata.build.appx;
     assert.equal(identity.match(/\bName="([^"]+)"/)?.[1], identityName);
     assert.equal(identity.match(/\bPublisher="([^"]+)"/)?.[1], publisher);
     assert.equal(identity.match(/\bProcessorArchitecture="([^"]+)"/)?.[1], arch);
     assert.equal(identity.match(/\bVersion="([^"]+)"/)?.[1], `${metadata.version.split('-')[0]}.0`);
     assert.equal(manifest.match(/<PublisherDisplayName>([^<]+)<\/PublisherDisplayName>/)?.[1], publisherDisplayName);
+    const declaredLanguages = Array.from(manifest.matchAll(/<Resource\s+Language="([^"]+)"/g),
+        ([, language]) => language.toLowerCase());
+    assert.deepEqual(declaredLanguages, languages.map((language) => language.toLowerCase()),
+        'AppX resource languages do not match the Store package configuration.');
 }
 
 async function locatePackage(target, outputDir, scratch) {

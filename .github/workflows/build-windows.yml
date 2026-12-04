@@ -10,10 +10,14 @@ on:
         - installer
         - store
         default: installer
+      submit_to_store:
+        description: Submit the Store packages for Microsoft certification (main branch only)
+        type: boolean
+        default: false
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  group: ${{ github.workflow }}-${{ inputs.submit_to_store && 'store-submission' || github.ref }}
+  cancel-in-progress: ${{ !inputs.submit_to_store }}
 
 permissions:
   contents: read
@@ -108,3 +112,36 @@ jobs:
         name: windows-${{ matrix.arch }}-store
         path: dist/*.appx
         if-no-files-found: error
+
+  submit:
+    name: Submit VidButler to the Microsoft Store
+    needs: build
+    if: inputs.package == 'store' && inputs.submit_to_store && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: microsoft-store
+    steps:
+    - name: Check out Git repository
+      uses: actions/checkout@v7
+      with:
+        persist-credentials: false
+
+    - name: Install Node.js
+      uses: actions/setup-node@v7
+      with:
+        node-version: 26
+        package-manager-cache: false
+
+    - name: Download verified Store packages
+      uses: actions/download-artifact@v8
+      with:
+        pattern: windows-*-store
+        path: store-packages
+        merge-multiple: true
+
+    - name: Send both packages for certification
+      env:
+        MSSTORE_TENANT_ID: ${{ secrets.MSSTORE_TENANT_ID }}
+        MSSTORE_CLIENT_ID: ${{ secrets.MSSTORE_CLIENT_ID }}
+        MSSTORE_CLIENT_SECRET: ${{ secrets.MSSTORE_CLIENT_SECRET }}
+      run: node scripts/submit-microsoft-store.mjs store-packages

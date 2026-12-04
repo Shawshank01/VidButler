@@ -102,6 +102,21 @@
       "identityName": "Michifumi.VidButler",
       "publisher": "CN=FECEC536-A155-4AFF-B9F8-A1BC6ED6D838",
       "publisherDisplayName": "Michifumi",
+      "languages": [
+        "en-US",
+        "de",
+        "fr",
+        "es",
+        "it",
+        "pl",
+        "nl",
+        "pt",
+        "zh-Hans",
+        "zh-Hant",
+        "ja",
+        "ru",
+        "uk"
+      ],
       "backgroundColor": "transparent"
     },
     "linux": {

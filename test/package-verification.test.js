@@ -6,6 +6,7 @@ import { test } from 'node:test';
 import * as asar from '@electron/asar';
 import { configureBuildCommand, createYargs } from 'electron-builder/out/builder.js';
 import { evaluateRenderer, verifyAppArchive, verifyStoreManifest } from '../scripts/verify-package.mjs';
+import uiCatalog from '../src/i18n/catalog.cjs';
 
 test('the Store workflow passes the Windows SDK version as a builder option', async () => {
     const workflow = await readFile(new URL('../.github/workflows/build-windows.yml', import.meta.url), 'utf8');
@@ -22,18 +23,28 @@ test('the Store workflow passes the Windows SDK version as a builder option', as
     }
 });
 
-test('the Store smoke check verifies package identity, version and architecture', async () => {
+test('the Store smoke check verifies package identity, version, architecture and languages', async () => {
     const { version, build: { appx } } = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
+    const resources = appx.languages.map((language) => `<Resource Language="${language}" />`).join('\n');
     const manifest = `<Package>
         <Identity Name="${appx.identityName}" ProcessorArchitecture="arm64"
             Publisher="${appx.publisher}" Version="${version.split('-')[0]}.0" />
         <Properties><PublisherDisplayName>${appx.publisherDisplayName}</PublisherDisplayName></Properties>
+        <Resources>${resources}</Resources>
     </Package>`;
     verifyStoreManifest(manifest, 'arm64');
     verifyStoreManifest(manifest.replace('arm64', 'x64'), 'x64');
     assert.throws(() => verifyStoreManifest(manifest, 'x64'), /arm64/);
     assert.throws(() => verifyStoreManifest(manifest.replace(appx.publisher, 'CN=ms'), 'arm64'), /CN=ms/);
     assert.throws(() => verifyStoreManifest(manifest.replace(`Version="${version.split('-')[0]}.0"`, 'Version="0.0.0.0"'), 'arm64'), /0\.0\.0\.0/);
+    assert.throws(() => verifyStoreManifest(manifest.replace('<Resource Language="zh-Hant" />', ''), 'arm64'),
+        /AppX resource languages/);
+});
+
+test('Store packages declare all interface languages with English (United States) as the default', async () => {
+    const { build: { appx } } = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
+    const languages = Object.keys(uiCatalog.languages).filter((language) => language !== 'en');
+    assert.deepEqual(appx.languages, ['en-US', ...languages]);
 });
 
 test('the release smoke check rejects missing runtime files and packaged TypeScript', async (t) => {
