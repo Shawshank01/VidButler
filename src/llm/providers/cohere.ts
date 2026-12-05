@@ -1,8 +1,8 @@
-import { ProviderError } from '../errors.js';
-import { CONNECTION_TEST_TIMEOUT_MS, MODEL_REQUEST_TIMEOUT_MS } from '../limits.js';
-import { MESSAGES } from '../messages.js';
-import { requestJson, requestStream, DEFAULT_RETRIES, DEFAULT_RETRY_DELAY_MS } from './http.js';
-import { isStreamable, parseStreamJson, readJsonBody, readSse } from './stream.js';
+import { ProviderError } from '../errors.ts';
+import { CONNECTION_TEST_TIMEOUT_MS, MODEL_REQUEST_TIMEOUT_MS } from '../limits.ts';
+import { MESSAGES } from '../messages.ts';
+import { requestJson, requestStream, DEFAULT_RETRIES, DEFAULT_RETRY_DELAY_MS } from './http.ts';
+import { isStreamable, parseStreamJson, readJsonBody, readSse } from './stream.ts';
 import type { ChatMessage, Provider, ProviderChatReply, ProviderChatRequest, ProviderOptions } from '../types.js';
 import type { ProviderHttpRequest } from './types.js';
 
@@ -63,7 +63,7 @@ export class CohereProvider implements Provider {
 
     /** Check authentication and whether the selected model supports Chat, without generating text. */
     async testConnection({ signal }: { signal?: AbortSignal } = {}) {
-        const data = await requestJson({
+        const data = await requestJson<{ endpoints?: string[] } | null>({
             fetchImpl: this.fetchImpl,
             providerName: this.displayName,
             url: `${COHERE_ORIGIN}/v1/models/${encodeURIComponent(this.model)}`,

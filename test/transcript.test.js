@@ -6,13 +6,13 @@ import { delimiter, join } from 'node:path';
 import { parseWebVtt } from '../src/core/webvtt.ts';
 import { listSubtitles } from '../src/core/tools.ts';
 import { runAgent } from '../src/llm/agent.ts';
-import { ProviderError } from '../src/llm/errors.js';
+import { ProviderError } from '../src/llm/errors.ts';
 import {
     MAX_SMALL_TRANSCRIPT_INPUT_CHARS, MAX_TRANSCRIPT_FILE_BYTES, MAX_TRANSCRIPT_INPUT_CHARS,
     MAX_TRANSCRIPT_PAGE_CHARS, MAX_TRANSCRIPT_PAGE_READS
-} from '../src/llm/limits.js';
-import { MESSAGES } from '../src/llm/messages.js';
-import { buildSystemPrompt } from '../src/llm/prompt.js';
+} from '../src/llm/limits.ts';
+import { MESSAGES } from '../src/llm/messages.ts';
+import { buildSystemPrompt } from '../src/llm/prompt.ts';
 import { getTool, TOOL_NAMES } from '../src/llm/tool-registry.ts';
 
 const url = 'https://example.test/watch?v=captioned&list=playlist';

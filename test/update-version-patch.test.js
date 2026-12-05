@@ -24,7 +24,7 @@ test('the patch launcher syncs main and tags before running the updater', {
 
     git(remote, 'init', '-b', 'main');
     writeFileSync(join(remote, 'package.json'), '{"version":"1.0.0"}\n');
-    writeFileSync(join(remote, 'update-version.js'), `
+    writeFileSync(join(remote, 'update-version.ts'), `
         const { execFileSync } = require('node:child_process');
         const { version } = require('./package.json');
         const tag = execFileSync('git', ['tag', '--points-at', 'HEAD'], { encoding: 'utf8' }).trim();
@@ -67,7 +67,7 @@ test('the patch launcher syncs main and tags before running the updater', {
 });
 
 async function runVersionUpdater(cwd) {
-    const child = spawn(process.execPath, ['update-version.js', 'patch'], { cwd, timeout: 15_000 });
+    const child = spawn(process.execPath, ['update-version.ts', 'patch'], { cwd, timeout: 15_000 });
     const answers = [
         ['Select version type', '\n'],
         ['Confirm update from', '\n'],
@@ -100,7 +100,7 @@ test('the version updater publishes the branch and release tag atomically', asyn
     git(local, 'config', 'commit.gpgsign', 'false');
     git(local, 'config', 'tag.gpgsign', 'false');
     writeFileSync(join(local, 'package.json'), '{"type":"module","version":"1.0.0"}\n');
-    copyFileSync(new URL('../update-version.js', import.meta.url), join(local, 'update-version.js'));
+    copyFileSync(new URL('../update-version.ts', import.meta.url), join(local, 'update-version.ts'));
     git(local, 'add', '.');
     git(local, 'commit', '-m', 'Initial version');
     git(local, 'push', 'origin', 'main');

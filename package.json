@@ -8,11 +8,11 @@
     "test": "node --test test/",
     "prestart": "pnpm run compile:app && node out/check-dependencies.js",
     "start": "electron .",
-    "lint": "eslint .",
+    "lint": "eslint --flag unstable_native_nodejs_ts_config .",
     "typecheck": "tsc --project tsconfig.json",
-    "compile:app": "node scripts/compile-app.mjs",
+    "compile:app": "node scripts/compile-app.mts",
     "postinstall": "electron-builder install-app-deps",
-    "prepare-tools": "node scripts/prepare-tools.mjs",
+    "prepare-tools": "node scripts/prepare-tools.mts",
     "build": "pnpm prepare-tools && electron-builder --publish never",
     "build:mac": "pnpm prepare-tools && electron-builder build --mac --publish never",
     "build:win": "pnpm prepare-tools && electron-builder build --win --publish never",
@@ -42,7 +42,7 @@
   ],
   "author": {
     "name": "Michifumi",
-    "email": "lelouch@outlook.ie"
+    "email": "hi@michifumi.de"
   },
   "license": "GPL-2.0-only",
   "dependencies": {
@@ -74,8 +74,8 @@
     "publish": {
       "provider": "github"
     },
-    "beforePack": "./scripts/compile-app.mjs",
-    "afterPack": "./scripts/prepare-mac-signing.mjs",
+    "beforePack": "./scripts/compile-app.mts",
+    "afterPack": "./scripts/prepare-mac-signing.mts",
     "mac": {
       "icon": "build/icon.png",
       "category": "public.app-category.utilities",

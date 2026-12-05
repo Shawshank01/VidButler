@@ -4,7 +4,7 @@ Snapshot of where the project stands, why it is built the way it is, what has an
 
 ## 1. What this project is
 
-A desktop app (Electron 45, TypeScript and JavaScript ES modules, pnpm) that downloads videos with **yt-dlp** and processes them with **FFmpeg**. Release builds bundle yt-dlp, FFmpeg, and Deno for yt-dlp's EJS challenge solver. `pnpm prepare-tools` (`scripts/prepare-tools.mjs`) uses `tools-versions.json` to stage them in `build-tools/<os>-<arch>`. The release workflow stages binaries from `build-tools.yml`, which builds FFmpeg from source for macOS and Windows. Electron-builder copies the tools to `process.resourcesPath/tools` via `extraResources`. At runtime, `dependencies.js` prepends that directory to `PATH` and prefers bundled copies before falling back to system binaries. Media commands pass `--remote-components ejs:github` so yt-dlp can fetch the YouTube challenge solver components when needed.
+A desktop app (Electron 45, TypeScript, pnpm) that downloads videos with **yt-dlp** and processes them with **FFmpeg**. Release builds bundle yt-dlp, FFmpeg, and Deno for yt-dlp's EJS challenge solver. `pnpm prepare-tools` (`scripts/prepare-tools.mts`) uses `tools-versions.json` to stage them in `build-tools/<os>-<arch>`. The release workflow stages binaries from `build-tools.yml`, which builds FFmpeg from source for macOS and Windows. Electron-builder copies the tools to `process.resourcesPath/tools` via `extraResources`. At runtime, `dependencies.ts` prepends that directory to `PATH` and prefers bundled copies before falling back to system binaries. Media commands pass `--remote-components ejs:github` so yt-dlp can fetch the YouTube challenge solver components when needed.
 
 It originally had only a form-based UI ("Classic mode"). The goal of the current work is:
 
@@ -28,18 +28,18 @@ It originally had only a form-based UI ("Classic mode"). The goal of the current
 Renderer (window)                          Main process (Node)
 -----------------                          -------------------
 renderer.ts   Classic UI  ---IPC--->       main.ts  (thin handlers, per-request event routing)
-ai-ui.ts      AI UI       ---IPC--->         |-- settings-store.js / settings-schema.js
-markdown.js   safe render                    |-- core/tools.ts  <-----------------+
+ai-ui.ts      AI UI       ---IPC--->         |-- settings-store.ts / settings-schema.ts
+markdown.ts   safe render                    |-- core/tools.ts  <-----------------+
                                              |     (yt-dlp / ffmpeg operations)    |
-                                             |-- llm/chat-service.js               |
-                                             |     |-- ai-settings.js              |
+                                             |-- llm/chat-service.ts               |
+                                             |     |-- ai-settings.ts              |
                                              |     |-- conversation.ts             |
-                                             |     |-- confirmations.js            |
+                                             |     |-- confirmations.ts            |
                                              |     '-- agent.ts (loop)             |
                                              |           |-- providers/*           |
                                              |           '-- tool-registry.ts ----+
                                              |                 '-- tools/*
-                                             '-- llm/key-store.js (safeStorage)
+                                             '-- llm/key-store.ts (safeStorage)
 ```
 
 ### Layout
@@ -47,37 +47,37 @@ markdown.js   safe render                    |-- core/tools.ts  <---------------
 ```text
 src/main.ts              Window, IPC handlers (Classic + ai-* channels). 'ai-send' routes events to the
                          requesting window and cancels the request if that window closes or reloads.
-src/preload.cjs          contextBridge: window.electronAPI and .ai (checked CommonJS)
+src/preload.cts          contextBridge: window.electronAPI and .ai (checked CommonJS)
 src/types/ipc.ts         Shared IPC request arguments, response values, and event payloads
 src/renderer.ts          Classic UI (classic script, see sections 7 and 8 for coverage)
 src/ai-ui.ts             AI UI (classic script, IIFE, uses window.electronAPI.ai)
-src/markdown.js          Safe Markdown renderer (classic script, exposes window.MarkdownLite)
+src/markdown.ts          Safe Markdown renderer (classic script, exposes window.MarkdownLite)
 src/ui-language.ts       Language picker and classic-script DOM translation
-src/i18n/catalog.cjs      UI translations shared by the renderer, native dialogs and AI tool descriptions
-src/settings-store.js    user-settings.json: queued merges, atomic writes, explicit first-run defaults
-src/settings-schema.js   Allow-list for the generic 'set-settings' IPC channel
-src/external-url.js      Which addresses 'open-external' may open (http(s) and the macOS privacy pane)
-src/update.js            Electron-free update coordinator (support detection, check, download/install state)
-src/dependencies.js      PATH setup (login-shell PATH is cached), bundled-tool lookup, dependency checks
+src/i18n/catalog.cts      UI translations shared by the renderer, native dialogs and AI tool descriptions
+src/settings-store.ts    user-settings.json: queued merges, atomic writes, explicit first-run defaults
+src/settings-schema.ts   Allow-list for the generic 'set-settings' IPC channel
+src/external-url.ts      Which addresses 'open-external' may open (http(s) and the macOS privacy pane)
+src/update.ts            Electron-free update coordinator (support detection, check, download/install state)
+src/dependencies.ts      PATH setup (login-shell PATH is cached), bundled-tool lookup, dependency checks
 src/core/                Electron-free media operations, process management, encoding settings,
                          WebVTT parsing, local data management, and logging
 src/llm/                 Electron-free:
-  chat-service.js          Coordinates one request (settings, conversation, confirmations, agent)
-  ai-settings.js           AI settings, API key slots, provider construction
-  provider-settings.js     Validation (AiSettingsError, sanitizeProviderConfig, allowed browsers, proxy pattern)
-  context.js               Single definition of a valid request context; requireFolder()
+  chat-service.ts          Coordinates one request (settings, conversation, confirmations, agent)
+  ai-settings.ts           AI settings, API key slots, provider construction
+  provider-settings.ts     Validation (AiSettingsError, sanitizeProviderConfig, allowed browsers, proxy pattern)
+  context.ts               Single definition of a valid request context; requireFolder()
   conversation.ts          History, trimming, repair after a failed turn
-  confirmations.js         Pending Allow/Deny prompts with timeout
+  confirmations.ts         Pending Allow/Deny prompts with timeout
   agent.ts, agent-events.ts  Model/tool loop; log + event routing
   agent-tool-args.ts          Normalizes model arguments before tool validation
-  provenance.js            Is a URL one the user typed?
+  provenance.ts            Is a URL one the user typed?
   tool-registry.ts         Assembles tools/ and exposes getTool, getRisk, getToolDeclarations
   tools/                   names.ts (TOOL_NAMES), common.ts (defineTool, helpers),
                            info.ts, transcript.ts, download.ts, section.ts, media.ts, files.ts
   providers/               gemini, xai, cohere, ollama, openai-compatible, index (PROVIDER_TYPES capabilities),
-                           http.js (requestJson/requestStream, retries), stream.js (SSE / NDJSON readers)
+                           http.ts (requestJson/requestStream, retries), stream.ts (SSE / NDJSON readers)
   transcript-summary.ts   Groups timestamped caption sections and reduces long transcripts to notes
-  prompt.js, messages.js, limits.js, redact.js, validate.ts, errors.js, key-store.js
+  prompt.ts, messages.ts, limits.ts, redact.ts, validate.ts, errors.ts, key-store.ts
 test/                    node:test suite
 ```
 
@@ -96,7 +96,7 @@ Tools are declared with `defineTool()` using names from `TOOL_NAMES`. A test che
 
 ### Providers
 
-`PROVIDER_TYPES` (`providers/index.ts`) declares `needsApiKey`, `editableBaseUrl`, `lockedBaseUrlError`, provider options such as `thinkingLevel` and `reasoningEffort`, and any override for `transcriptInputChars`. Settings and validation read these capabilities. All providers use `requestJson` and `requestStream` (`http.js`) and the shared stream readers (`stream.js`). Shared AI limits live in `limits.js`, default retry settings live in `providers/http.js`, and shared user-facing and model-facing strings live in `messages.js`.
+`PROVIDER_TYPES` (`providers/index.ts`) declares `needsApiKey`, `editableBaseUrl`, `lockedBaseUrlError`, provider options such as `thinkingLevel` and `reasoningEffort`, and any override for `transcriptInputChars`. Settings and validation read these capabilities. All providers use `requestJson` and `requestStream` (`http.ts`) and the shared stream readers (`stream.ts`). Shared AI limits live in `limits.ts`, default retry settings live in `providers/http.ts`, and shared user-facing and model-facing strings live in `messages.ts`.
 
 ### Neutral message format (all providers translate to/from this)
 
@@ -112,21 +112,21 @@ Tools are declared with `defineTool()` using names from `TOOL_NAMES`. A test che
 
 The agent calls the model, runs requested tools one at a time, and feeds the results back. It stops when the model returns an answer without tool calls, on cancellation, or when it reaches `MAX_AGENT_STEPS` (8). `TaskManager` allows one long-running yt-dlp or FFmpeg task at a time. Short metadata queries can run outside that lock. Tool results are shaped to `MAX_TOOL_RESULT_CHARS`, with a larger `MAX_TRANSCRIPT_RESULT_CHARS` limit for successful transcript results. Events go to the requesting window, including streamed text, tool status, confirmation prompts, progress, and retry notices. `Conversation.failTurn()` answers unresolved tool calls and records the failure in history. Abort cancels the model request and the running managed task.
 
-Transcript summary mode passes short transcripts through as timestamped text. For long transcripts, `transcript-summary.ts` makes separate provider calls without tools to condense successive sections into timestamped notes. These calls run inside the transcript tool and fall outside `MAX_AGENT_STEPS`. The transcript input budget is 60,000 characters by default and 3,000 for Ollama and OpenAI-compatible servers. Page mode returns up to six individual pages per turn. See `limits.js` for the caption file size and individual page limits.
+Transcript summary mode passes short transcripts through as timestamped text. For long transcripts, `transcript-summary.ts` makes separate provider calls without tools to condense successive sections into timestamped notes. These calls run inside the transcript tool and fall outside `MAX_AGENT_STEPS`. The transcript input budget is 60,000 characters by default and 3,000 for Ollama and OpenAI-compatible servers. Page mode returns up to six individual pages per turn. See `limits.ts` for the caption file size and individual page limits.
 
 ## 4. Design decisions and invariants (do not break these)
 
 1. **The model never gets a shell and never supplies raw flags.** Tools build argument arrays from validated values (`validate.ts`). URLs must be `http(s)` without whitespace; file names cannot contain `/`, `\` or `..`; language and format codes are pattern-checked.
-2. **The download folder, cookie browser and proxy come from the user's UI settings.** `context.js` checks the browser allowlist and proxy URL on every message. A supplied download folder must be an existing absolute directory. Many tools require a folder, including all tools that write user media files.
+2. **The download folder, cookie browser and proxy come from the user's UI settings.** `context.ts` checks the browser allowlist and proxy URL on every message. A supplied download folder must be an existing absolute directory. Many tools require a folder, including all tools that write user media files.
 3. **The confirmation mode controls approvals.** The settings are `always`, `risky` (default), and `never`. When a call requires confirmation, a missing callback or a prompt left unanswered for five minutes causes denial.
 4. **Tool output is untrusted data** (video titles, subtitles, error text): the system prompt says so. Replies are rendered with DOM calls only. **Never use `innerHTML` for model text** (a test enforces this in `ai-ui.ts`).
 5. **The renderer receives key status only.** The settings form passes newly typed keys to the main process for saving or connection tests. `safeStorage` encrypts keys per provider in `ai-keys.json`. When secure storage is unavailable, including the Linux `basic_text` backend, new keys stay in memory. AI error paths redact stored keys and any key supplied for a connection test. Gemini, xAI, and Cohere use fixed endpoints. The OpenAI-compatible adapter uses the configured server URL and sends an optional key to that server.
-6. **`set-settings` (the generic IPC handler) is an allow-list** (`settings-schema.js`: `downloadFolder`, `browser`, `subtitlePosition`, `proxyEnabled`, `proxyType`, `proxyAddress`, `uiLanguage`, each type-checked). Existing settings without `proxyType` use SOCKS5. AI settings go only through the validated `ai-*` handlers.
+6. **`set-settings` (the generic IPC handler) is an allow-list** (`settings-schema.ts`: `downloadFolder`, `browser`, `subtitlePosition`, `proxyEnabled`, `proxyType`, `proxyAddress`, `uiLanguage`, each type-checked). Existing settings without `proxyType` use SOCKS5. AI settings go only through the validated `ai-*` handlers.
 7. **AI downloads default to `--no-playlist`.**
 8. **Downloaded source files and sidecars left after a successful re-encode or hardsub require explicit cleanup.** Classic mode asks before deleting paths reported in `tmpFiles`. In AI mode, `delete_files` is high risk and only deletes regular files that are direct children of the download folder. Tools clean up their own scratch files and attempt to remove unfinished FFmpeg outputs. Cancelled yt-dlp downloads can leave partial files.
 9. **Classic mode must keep working with no AI configured.** Both modes share `core/tools.ts` and the same `TaskManager` lock for long-running media jobs.
 10. **VidButler retains conversation history in memory only** (up to 40 retained messages). Providers can retain data they receive under their own policies. `[ai]` diagnostics record status and redacted errors. Keep chat prompts and replies out of diagnostics. The core logger redacts credentials in URLs and `--proxy` values.
-11. **A URL the user did not type is high risk.** If a tool call's `url` is not in any user message (it may have come from a web page the model read), the agent treats the call as high risk and the dialog explains why (`provenance.js`). This is the main defence against prompt injection through low-risk tools; it does not cover other kinds of steering, so keep the "untrusted data" prompt rule and the high-risk confirmations.
+11. **A URL the user did not type is high risk.** If a tool call's `url` is not in any user message (it may have come from a web page the model read), the agent treats the call as high risk and the dialog explains why (`provenance.ts`). This is the main defence against prompt injection through low-risk tools; it does not cover other kinds of steering, so keep the "untrusted data" prompt rule and the high-risk confirmations.
 12. **Events and confirmations go to the window that started the request.** That window owns the AI cancellation and confirmation calls. If it is destroyed, crashes or navigates away, the request and any running task are cancelled.
 
 ## 5. Provider facts learned (verify again, these change quickly)
@@ -146,7 +146,7 @@ Transcript summary mode passes short transcripts through as timestamped text. Fo
 
 **Ollama**: `/api/chat`, needs a tool-capable model, streamed NDJSON. Unsupported-tools and unreachable-server errors are turned into actionable messages for both streaming and non-streaming calls. lfm3:1.7b has passed testing.
 
-**Retries** (`providers/http.js`): `DEFAULT_RETRIES` is **1** (up to 2 attempts), 3.0 s backoff, for HTTP 500/502/503/504, connection errors, and HTTP 429 responses that include a `Retry-After` header; not for other 4xx errors, bare 429s without `Retry-After`, or requests that already hit their timeout. When a `Retry-After` header (delay-seconds or HTTP-date) is present up to `MAX_RETRY_AFTER_MS` (60 s), it overrides exponential backoff; longer waits fail immediately instead of blocking. Retries apply to requests before a streamed response starts. Cancelling during the wait stops immediately. The UI shows "retrying". Tests derive their expectations from `DEFAULT_RETRIES`.
+**Retries** (`providers/http.ts`): `DEFAULT_RETRIES` is **1** (up to 2 attempts), 3.0 s backoff, for HTTP 500/502/503/504, connection errors, and HTTP 429 responses that include a `Retry-After` header; not for other 4xx errors, bare 429s without `Retry-After`, or requests that already hit their timeout. When a `Retry-After` header (delay-seconds or HTTP-date) is present up to `MAX_RETRY_AFTER_MS` (60 s), it overrides exponential backoff; longer waits fail immediately instead of blocking. Retries apply to requests before a streamed response starts. Cancelling during the wait stops immediately. The UI shows "retrying". Tests derive their expectations from `DEFAULT_RETRIES`.
 
 ## 6. Where data lives
 
@@ -165,8 +165,8 @@ Homebrew zap targets known app-owned paths at both historical profile casings. T
 
 ```bash
 pnpm install
-pnpm run lint   # ESLint for JavaScript and TypeScript
-pnpm run typecheck   # TypeScript and JavaScript files that opt in with // @ts-check
+pnpm run lint   # ESLint for TypeScript sources and JavaScript tests
+pnpm run typecheck   # Strict TypeScript checks for the app and tooling
 pnpm test       # node --test test/   (no API key; a few need ffmpeg/ffprobe on PATH)
 ```
 
@@ -176,7 +176,7 @@ The `test/` suite covers the tool registry, agent, providers (mocked `fetch`), I
 
 CI uses Node.js 26 and pnpm 12. `.github/workflows/lint.yml` runs lint, type checking and tests for pull requests and pushes to `main` matching its path filters, with an exception for pushes whose head commit message starts with `Bump version to`. The tag-triggered `.github/workflows/release.yml` checks that the tag matches the package version and runs lint and type checking before packaging. Run all three checks on a clean checkout before pushing to match what CI sees.
 
-The release matrix and standalone macOS and Windows build jobs run `node scripts/verify-package.mjs <target> [output-directory]` before uploading artifacts. The check starts the app from the macOS ZIP, the extracted Linux AppImage, or the Windows installer build's unpacked app. It verifies the ASAR contents, runs all four bundled binaries, and exercises a Classic download and a streamed AI reply against local fixtures through the renderer bridge. Linux CI uses Xvfb and sets `VIDBUTLER_SMOKE_NO_SANDBOX=1` for the isolated test launch. The macOS and Linux x64 smoke tests passed locally. Windows and arm64 runs await CI.
+The release matrix and standalone macOS and Windows build jobs run `node scripts/verify-package.mts <target> [output-directory]` before uploading artifacts. The check starts the app from the macOS ZIP, the extracted Linux AppImage, or the Windows installer build's unpacked app. It verifies the ASAR contents, runs all four bundled binaries, and exercises a Classic download and a streamed AI reply against local fixtures through the renderer bridge. Linux CI uses Xvfb and sets `VIDBUTLER_SMOKE_NO_SANDBOX=1` for the isolated test launch. The macOS and Linux x64 smoke tests passed locally. Windows and arm64 runs await CI.
 
 **Not covered by automated tests / not verified live:**
 
@@ -196,7 +196,7 @@ The release matrix and standalone macOS and Windows build jobs run `node scripts
 - Re-encoding an `.mp4` replaces the original file (flagged high risk and described in the confirmation text).
 - Small local models have not been evaluated; expect weaker tool selection.
 - The login-shell `PATH` is read once per app run, so changes to shell config are picked up after a restart.
-- `src/index.html` enforces a `Content-Security-Policy` (`default-src 'none'; script-src 'self' 'report-sample'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'`) and `src/main.ts` blocks unexpected navigation and popups (`will-navigate`, `setWindowOpenHandler`), while `style-src` still allows `'unsafe-inline'` because `index.html`, `renderer.ts`, and `ai-ui.ts` use inline `style` attributes. `open-external` only opens `http(s)` and the macOS privacy settings pane (`external-url.js`).
+- `src/index.html` enforces a `Content-Security-Policy` (`default-src 'none'; script-src 'self' 'report-sample'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'`) and `src/main.ts` blocks unexpected navigation and popups (`will-navigate`, `setWindowOpenHandler`), while `style-src` still allows `'unsafe-inline'` because `index.html`, `renderer.ts`, and `ai-ui.ts` use inline `style` attributes. `open-external` only opens `http(s)` and the macOS privacy settings pane (`external-url.ts`).
 
 ## 9. Roadmap (suggested order)
 
@@ -222,8 +222,8 @@ Extend packaged Electron coverage to dialog interactions and installer/update fl
 
 - Work in small steps and run `pnpm run lint` and `pnpm test` after each; add or update tests with every change.
 - Do not commit or push on the owner's behalf; the owner commits manually.
-- Keep `core/` and `llm/` free of Electron imports. Keep renderer scripts as classic scripts. Keep `preload.cjs` CommonJS. Keep `electron.d.ts` in step with `preload.cjs` (a test checks it).
-- Put new limits in `limits.js`, new user/model-facing strings in `messages.js`, new tool names in `TOOL_NAMES`, new provider capabilities in `PROVIDER_TYPES`.
+- Keep `core/` and `llm/` free of Electron imports. Keep renderer scripts as classic scripts. Keep the Electron preload in CommonJS using `preload.cts`. Keep `electron.d.ts` in step with `preload.cts` (a test checks it).
+- Put new limits in `limits.ts`, new user/model-facing strings in `messages.ts`, new tool names in `TOOL_NAMES`, new provider capabilities in `PROVIDER_TYPES`.
 - Add dependencies only when justified (`electron-updater` is the sole production dependency added for built-in app updates).
 - Never log or return API keys; never render model text as HTML; never let the model choose paths or raw flags.
 - State plainly what was and was not tested, especially anything that touches the Electron window.

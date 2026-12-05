@@ -1,7 +1,7 @@
 import { StringDecoder } from 'string_decoder';
 import type { ChildProcessWithoutNullStreams } from 'child_process';
 
-import classification from '../log-classification.cjs';
+import classification from '../log-classification.cts';
 
 export const { isProgressLine, shouldSuppressLogLine } = classification;
 

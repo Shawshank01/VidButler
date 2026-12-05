@@ -35,10 +35,10 @@ if ! git pull --rebase --tags origin main; then
 	exit 1
 fi
 
-# Check if the update-version.js file exists after syncing
-if [ ! -f "update-version.js" ]; then
-	echo "❌ Error: update-version.js not found in $(pwd)"
-	echo "Make sure this script is in the same directory as update-version.js"
+# Check if the update-version.ts file exists after syncing
+if [ ! -f "update-version.ts" ]; then
+	echo "❌ Error: update-version.ts not found in $(pwd)"
+	echo "Make sure this script is in the same directory as update-version.ts"
 	read -p "Press Enter to exit..."
 	exit 1
 fi
@@ -48,7 +48,7 @@ echo "Current directory: $(pwd)"
 echo ""
 
 # Run the version update script
-node update-version.js patch
+node update-version.ts patch
 
 # Check if the script was successful
 if [ $? -eq 0 ]; then

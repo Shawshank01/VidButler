@@ -1,6 +1,6 @@
 import { spawn } from 'child_process';
 import { promises as fs } from 'fs';
-import { findExecutable } from '../dependencies.js';
+import { findExecutable } from '../dependencies.ts';
 import { taskManager } from './task-manager.ts';
 import type { MediaTask } from './task-manager.ts';
 
@@ -30,7 +30,7 @@ interface ProbeData {
     streams?: ProbeStream[];
 }
 type ProbeResult = { ok: true; data: ProbeData } | { ok: false; error: string };
-import { logger } from './logger.js';
+import { logger } from './logger.ts';
 import { aacEncoderArgs, isH264VideoToolboxError, videoBitrate } from './encoding.ts';
 import { attachLineStreamFilters } from './log-filter.ts';
 

@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import { promisify } from 'node:util';
-import prepareMacSigning from '../scripts/prepare-mac-signing.mjs';
+import prepareMacSigning from '../scripts/prepare-mac-signing.mts';
 
 const execFileAsync = promisify(execFile);
 const readProjectFile = (path) => readFile(new URL(`../${path}`, import.meta.url), 'utf8');
@@ -15,7 +15,7 @@ test('macOS builds enable ad hoc signing and prepare bundled tools before signin
     assert.equal(build.mac.identity, '-');
     assert.equal(build.mac.hardenedRuntime, false);
     assert.equal(build.mac.notarize, false);
-    assert.equal(build.afterPack, './scripts/prepare-mac-signing.mjs');
+    assert.equal(build.afterPack, './scripts/prepare-mac-signing.mts');
     assert.ok(build.mac.signIgnore.some((pattern) => new RegExp(pattern).test('/VidButler.app/Contents/Resources/tools/yt-dlp')));
 });
 

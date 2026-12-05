@@ -5,7 +5,7 @@ import {
   AppUpdateService,
   MAC_UPDATE_COMMAND,
   isNewerVersion,
-} from "../src/update.js";
+} from "../src/update.ts";
 
 class FakeUpdater extends EventEmitter {
   constructor(updateInfo = { version: "2.0.0" }) {

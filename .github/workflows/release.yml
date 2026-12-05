@@ -146,7 +146,7 @@ jobs:
 
     - name: Smoke-test packaged VidButler
       if: runner.os != 'Linux'
-      run: node scripts/verify-package.mjs ${{ matrix.target }}
+      run: node scripts/verify-package.mts ${{ matrix.target }}
 
     - name: Smoke-test the packaged AppImage
       if: runner.os == 'Linux'
@@ -158,7 +158,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y xvfb xauth
         fi
-        xvfb-run -a node scripts/verify-package.mjs "${{ matrix.target }}"
+        xvfb-run -a node scripts/verify-package.mts "${{ matrix.target }}"
 
     - name: Preserve architecture-specific update manifest
       if: runner.os != 'Linux'
@@ -192,6 +192,11 @@ jobs:
       with:
         fetch-depth: 0
 
+    - name: Install Node.js
+      uses: actions/setup-node@v7
+      with:
+        node-version: 26
+
     - name: Download all build artifacts
       uses: actions/download-artifact@v8
       with:
@@ -218,8 +223,8 @@ jobs:
         mapfile -t WIN_MANIFESTS < <(find dist -type f -name "latest-*.yml" ! -name "latest-mac-*.yml" ! -name "latest-linux*.yml" | sort)
         test "${#MAC_MANIFESTS[@]}" -eq 2
         test "${#WIN_MANIFESTS[@]}" -eq 2
-        node scripts/merge-update-manifests.mjs release_assets/latest-mac.yml "${MAC_MANIFESTS[@]}"
-        node scripts/merge-update-manifests.mjs release_assets/latest.yml "${WIN_MANIFESTS[@]}"
+        node scripts/merge-update-manifests.mts release_assets/latest-mac.yml "${MAC_MANIFESTS[@]}"
+        node scripts/merge-update-manifests.mts release_assets/latest.yml "${WIN_MANIFESTS[@]}"
 
         # electron-updater requests a different channel file for each Linux architecture.
         # AppImage filenames use x86_64 for x64, so a mixed file list can select ARM64.

@@ -1,6 +1,6 @@
 import { promises as fs } from 'fs';
-import { MAX_DELETE_FILES } from './limits.js';
-import { isForeignUrl, extractUrls } from './provenance.js';
+import { MAX_DELETE_FILES } from './limits.ts';
+import { isForeignUrl, extractUrls } from './provenance.ts';
 import { TOOL_NAMES } from './tools/names.ts';
 import type { SubtitleTrack } from '../core/tools.ts';
 import type { ChatMessage, ToolCall } from './types.js';

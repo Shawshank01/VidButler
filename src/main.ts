@@ -8,9 +8,9 @@ import { dirname, join } from 'path';
 import { readFileSync, existsSync } from 'fs';
 import { mkdir, stat } from 'fs/promises';
 
-import { AppUpdateService, MAC_UPDATE_COMMAND } from './update.js';
-import { checkSystemDependencies } from './dependencies.js';
-import { isAllowedExternalUrl } from './external-url.js';
+import { AppUpdateService, MAC_UPDATE_COMMAND } from './update.ts';
+import { checkSystemDependencies } from './dependencies.ts';
+import { isAllowedExternalUrl } from './external-url.ts';
 import {
     cancelCurrentTask,
     runYtDlp,
@@ -20,17 +20,17 @@ import {
     downloadWithHardsub,
     deleteTemporaryFiles
 } from './core/tools.ts';
-import { ChatService, AiSettingsError } from './llm/chat-service.js';
-import { MESSAGES } from './llm/messages.js';
-import uiCatalog from './i18n/catalog.cjs';
-import { sanitizeClassicSettings } from './settings-schema.js';
-import { SettingsStore } from './settings-store.js';
-import { KeyStore } from './llm/key-store.js';
+import { ChatService, AiSettingsError } from './llm/chat-service.ts';
+import { MESSAGES } from './llm/messages.ts';
+import uiCatalog from './i18n/catalog.cts';
+import { sanitizeClassicSettings } from './settings-schema.ts';
+import { SettingsStore } from './settings-store.ts';
+import { KeyStore } from './llm/key-store.ts';
 import { taskManager } from './core/task-manager.ts';
 import {
     SETTINGS_FILE, AI_KEYS_FILE, prepareToolData, lockToolData, unlockToolData,
     isManagedDownloadFolder, deleteLocalDataFiles
-} from './core/local-data.js';
+} from './core/local-data.ts';
 
 import type { IpcEvents, InvokeArgs, InvokeChannel, InvokeResult } from './types/ipc.ts';
 
@@ -122,7 +122,7 @@ handle('set-settings', async (_event, updates) => {
     return mergeSettings(sanitizeClassicSettings(updates));
 });
 
-// PATH is configured when dependencies.js is first imported, so yt-dlp and ffmpeg are found across all
+// PATH is configured when dependencies.ts is first imported, so yt-dlp and ffmpeg are found across all
 // environments (MacPorts, Homebrew, system) and bundled tools take precedence.
 
 // Helper: forward progress text from core operations to the renderer that requested them.
@@ -579,7 +579,7 @@ handle('ai-test-connection', async (_event, overrides) => getChatService().testC
 
 // Returns { ok: true, text, stoppedBecause, steps } or { ok: false, error: { kind, message } }.
 // Live events (assistant text, tool start/result, progress, confirmation requests) arrive on 'ai-event'.
-handle('ai-send', async (event, message, context) => {
+handle('ai-send', async (event, message, context): Promise<InvokeResult<'ai-send'>> => {
     if (deletingLocalData) return { ok: false, error: { kind: 'busy', message: CLEANUP_BUSY } };
     if (activeAiSender) return { ok: false, error: { kind: 'busy', message: MESSAGES.assistantBusy } };
     const sender = event.sender;

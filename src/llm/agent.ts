@@ -1,13 +1,13 @@
-import uiCatalog from '../i18n/catalog.cjs';
+import uiCatalog from '../i18n/catalog.cts';
 import type { UiTranslator } from '../types/ui-language.d.ts';
 import { promises as fs } from 'fs';
-import { ProviderError } from './errors.js';
+import { ProviderError } from './errors.ts';
 import { ValidationError } from './validate.ts';
 import { getTool, getRisk, getToolDeclarations, TOOL_NAMES } from './tool-registry.ts';
 import { cancelCurrentTask } from '../core/tools.ts';
-import { MAX_AGENT_STEPS, MAX_TOOL_RESULT_CHARS, MAX_TRANSCRIPT_RESULT_CHARS } from './limits.js';
-import { MESSAGES } from './messages.js';
-import { isForeignUrl } from './provenance.js';
+import { MAX_AGENT_STEPS, MAX_TOOL_RESULT_CHARS, MAX_TRANSCRIPT_RESULT_CHARS } from './limits.ts';
+import { MESSAGES } from './messages.ts';
+import { isForeignUrl } from './provenance.ts';
 import { PROVIDER_TYPES } from './providers/index.ts';
 import { writeTranscriptNotes } from './transcript-summary.ts';
 import { normalizeToolArgs } from './agent-tool-args.ts';

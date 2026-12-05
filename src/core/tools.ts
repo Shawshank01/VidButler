@@ -3,12 +3,12 @@
 // Every function here is a plain async function that takes an `onProgress(string)` callback
 // instead of an Electron IPC event. This lets the classic UI (via IPC handlers in main.ts)
 // and any future caller (e.g. an LLM agent) share exactly the same implementation.
-import { getScratchDirectory, spawnYtDlp } from './local-data.js';
+import { getScratchDirectory, spawnYtDlp } from './local-data.ts';
 import { join, parse } from 'path';
 import { promises as fs } from 'fs';
-import { checkFfmpegSubtitlesSupport, findExecutable } from '../dependencies.js';
+import { checkFfmpegSubtitlesSupport, findExecutable } from '../dependencies.ts';
 import { taskManager } from './task-manager.ts';
-import { logger } from './logger.js';
+import { logger } from './logger.ts';
 import { attachLineStreamFilters, isProgressLine } from './log-filter.ts';
 import { findVideoToReEncode, findHardsubSourceFiles, findMediaFile } from './media-files.ts';
 import {

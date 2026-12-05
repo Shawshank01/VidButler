@@ -1,10 +1,10 @@
 import { randomUUID } from 'node:crypto';
-import { ProviderError } from '../errors.js';
-import { CONNECTION_TEST_TIMEOUT_MS } from '../limits.js';
-import { MESSAGES } from '../messages.js';
+import { ProviderError } from '../errors.ts';
+import { CONNECTION_TEST_TIMEOUT_MS } from '../limits.ts';
+import { MESSAGES } from '../messages.ts';
 import { DEFAULT_THINKING_LEVEL, THINKING_LEVELS } from './gemini.ts';
-import { DEFAULT_RETRIES, DEFAULT_RETRY_DELAY_MS, requestJson, requestStream } from './http.js';
-import { isStreamable, parseStreamJson, readJsonBody, readSse } from './stream.js';
+import { DEFAULT_RETRIES, DEFAULT_RETRY_DELAY_MS, requestJson, requestStream } from './http.ts';
+import { isStreamable, parseStreamJson, readJsonBody, readSse } from './stream.ts';
 import type { ChatMessage, Provider, ProviderChatReply, ProviderChatRequest, ProviderOptions } from '../types.js';
 import type { ProviderHttpRequest } from './types.js';
 
@@ -70,7 +70,7 @@ export class VertexAiProvider implements Provider {
     }
 
     async testConnection({ signal }: { signal?: AbortSignal } = {}) {
-        const data = await requestJson({
+        const data = await requestJson<{ totalTokens?: number } | null>({
             ...this.#request('countTokens'),
             body: { contents: [{ role: 'user', parts: [{ text: MESSAGES.vertexAiConnectionPrompt }] }] },
             signal,

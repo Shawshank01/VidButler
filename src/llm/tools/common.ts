@@ -3,10 +3,10 @@ import { promises as fs } from 'fs';
 import { basename, join } from 'path';
 import { runYtDlp, listSubtitles } from '../../core/tools.ts';
 import { ValidationError } from '../validate.ts';
-import { requireFolder } from '../context.js';
-import { getScratchDirectory } from '../../core/local-data.js';
+import { requireFolder } from '../context.ts';
+import { getScratchDirectory } from '../../core/local-data.ts';
 
-import uiCatalog from '../../i18n/catalog.cjs';
+import uiCatalog from '../../i18n/catalog.cts';
 import type { UiTranslator } from '../../types/ui-language.d.ts';
 import type { ConversionResult, MediaOperationResult, SubtitleTrack } from '../../core/tools.ts';
 import type { ToolDeclaration } from '../types.js';

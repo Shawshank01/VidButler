@@ -1,8 +1,8 @@
 // Tools built on ffmpeg and ffprobe.
 import { reEncodeToMp4, downloadWithHardsub, getLocalMediaInfo, extractAudioFromFile } from '../../core/tools.ts';
 import { findMediaFile } from '../../core/media-files.ts';
-import { requireFolder } from '../context.js';
-import { MESSAGES } from '../messages.js';
+import { requireFolder } from '../context.ts';
+import { MESSAGES } from '../messages.ts';
 import { validateUrl, validateLang, validateFileHint, validateEnum } from '../validate.ts';
 import { TOOL_NAMES } from './names.ts';
 import { AUDIO_FORMATS, defineTool, mediaOutcome, outcome, progressOf, resolveSubtitle, urlProperty } from './common.ts';

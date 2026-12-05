@@ -5,8 +5,8 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import * as asar from '@electron/asar';
 import { configureBuildCommand, createYargs } from 'electron-builder/out/builder.js';
-import { evaluateRenderer, verifyAppArchive, verifyStoreManifest } from '../scripts/verify-package.mjs';
-import uiCatalog from '../src/i18n/catalog.cjs';
+import { evaluateRenderer, verifyAppArchive, verifyStoreManifest } from '../scripts/verify-package.mts';
+import uiCatalog from '../src/i18n/catalog.cts';
 
 test('the Store workflow passes the Windows SDK version as a builder option', async () => {
     const workflow = await readFile(new URL('../.github/workflows/build-windows.yml', import.meta.url), 'utf8');

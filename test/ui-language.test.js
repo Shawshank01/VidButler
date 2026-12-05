@@ -3,8 +3,8 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { runInNewContext } from 'node:vm';
 import ts from 'typescript';
-import catalog from '../src/i18n/catalog.cjs';
-import { sanitizeClassicSettings } from '../src/settings-schema.js';
+import catalog from '../src/i18n/catalog.cts';
+import { sanitizeClassicSettings } from '../src/settings-schema.ts';
 
 const read = (name) => readFileSync(new URL(`../src/${name}`, import.meta.url), 'utf8');
 const codes = ['en', 'de', 'fr', 'es', 'it', 'pl', 'nl', 'pt', 'zh-Hans', 'zh-Hant', 'ja', 'ru', 'uk'];
@@ -36,7 +36,7 @@ test('system language distinguishes Chinese scripts and recognizes Japanese', ()
 });
 
 test('catalog entries cover localizable HTML and preserve interpolation placeholders in every locale', () => {
-    const keys = [...read('i18n/catalog.cjs').matchAll(/^(\w+)\|/gm)].map((match) => match[1]);
+    const keys = [...read('i18n/catalog.cts').matchAll(/^(\w+)\|/gm)].map((match) => match[1]);
     const placeholders = (text) => [...new Set(text.match(/\{\w+\}/g) ?? [])].sort();
     for (const [, key] of read('index.html').matchAll(/data-i18n(?:-[-\w]+)?="([^"]+)"/g)) {
         assert.ok(keys.includes(key), `Missing HTML translation for ${key}`);

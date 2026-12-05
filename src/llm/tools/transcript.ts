@@ -1,10 +1,10 @@
 import { promises as fs } from 'fs';
 import { join } from 'path';
 import { listSubtitles } from '../../core/tools.ts';
-import { getScratchDirectory } from '../../core/local-data.js';
+import { getScratchDirectory } from '../../core/local-data.ts';
 import { parseWebVtt } from '../../core/webvtt.ts';
-import { MAX_TRANSCRIPT_FILE_BYTES, MAX_TRANSCRIPT_PAGE_CHARS, MAX_TRANSCRIPT_PAGE_READS } from '../limits.js';
-import { MESSAGES } from '../messages.js';
+import { MAX_TRANSCRIPT_FILE_BYTES, MAX_TRANSCRIPT_PAGE_CHARS, MAX_TRANSCRIPT_PAGE_READS } from '../limits.ts';
+import { MESSAGES } from '../messages.ts';
 import { prepareTranscript } from '../transcript-summary.ts';
 import { validateEnum, validateIntRange, validateLang, validateUrl } from '../validate.ts';
 import { commonArgs, defineTool, findSubtitleTrack, lastLines, runYtDlpIn, urlProperty } from './common.ts';

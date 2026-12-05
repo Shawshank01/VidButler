@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { promisify } from 'node:util';
-import { submitMicrosoftStore } from '../scripts/submit-microsoft-store.mjs';
+import { submitMicrosoftStore } from '../scripts/submit-microsoft-store.mts';
 
 const execFileAsync = promisify(execFile);
 const { version, build } = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));

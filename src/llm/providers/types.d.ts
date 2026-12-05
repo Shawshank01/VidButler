@@ -1,4 +1,4 @@
-import type { requestJson } from './http.js';
+import type { requestJson } from './http.ts';
 
 export type ProviderHttpRequest = Parameters<typeof requestJson>[0];
 

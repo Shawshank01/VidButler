@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { isAllowedExternalUrl } from '../src/external-url.js';
+import { isAllowedExternalUrl } from '../src/external-url.ts';
 
 test('web links and the macOS privacy settings pane may be opened', () => {
     assert.equal(isAllowedExternalUrl('https://github.com/Shawshank01/Vidbutler'), true);

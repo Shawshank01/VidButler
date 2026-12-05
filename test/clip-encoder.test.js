@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { taskManager } from '../src/core/task-manager.ts';
 import { runAgent } from '../src/llm/agent.ts';
-import { MESSAGES } from '../src/llm/messages.js';
+import { MESSAGES } from '../src/llm/messages.ts';
 import { getTool } from '../src/llm/tool-registry.ts';
 
 const clip = getTool('download_section');

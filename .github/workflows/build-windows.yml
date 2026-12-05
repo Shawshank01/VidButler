@@ -86,7 +86,7 @@ jobs:
 
     - name: Smoke-test packaged VidButler
       if: inputs.package == 'installer'
-      run: node scripts/verify-package.mjs ${{ matrix.target }}
+      run: node scripts/verify-package.mts ${{ matrix.target }}
 
     - name: Upload Windows installer
       if: inputs.package == 'installer'
@@ -103,7 +103,7 @@ jobs:
 
     - name: Smoke-test Microsoft Store package
       if: inputs.package == 'store'
-      run: node scripts/verify-package.mjs ${{ matrix.target }}-appx
+      run: node scripts/verify-package.mts ${{ matrix.target }}-appx
 
     - name: Upload Microsoft Store package
       if: inputs.package == 'store'
@@ -144,4 +144,4 @@ jobs:
         MSSTORE_TENANT_ID: ${{ secrets.MSSTORE_TENANT_ID }}
         MSSTORE_CLIENT_ID: ${{ secrets.MSSTORE_CLIENT_ID }}
         MSSTORE_CLIENT_SECRET: ${{ secrets.MSSTORE_CLIENT_SECRET }}
-      run: node scripts/submit-microsoft-store.mjs store-packages
+      run: node scripts/submit-microsoft-store.mts store-packages

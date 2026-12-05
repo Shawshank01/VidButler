@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
+import { stripTypeScriptTypes } from 'node:module';
 import { readFileSync } from 'fs';
 import { runInNewContext } from 'node:vm';
 import { fileURLToPath } from 'url';
@@ -25,13 +26,13 @@ function preloadKeys(preload) {
 
 test('electron.d.ts declares exactly what preload.cjs exposes', () => {
     const dts = read('types/electron.d.ts');
-    const { topKeys, aiKeys } = preloadKeys(read('preload.cjs'));
+    const { topKeys, aiKeys } = preloadKeys(read('preload.cts'));
     assert.deepEqual(interfaceMembers(dts, 'ElectronAPI').sort(), topKeys.sort());
     assert.deepEqual(interfaceMembers(dts, 'AiApi').sort(), aiKeys.sort());
 });
 
 test('the preload exposes exactly the IPC request channels declared and registered by the app', () => {
-    const channels = new Set([...read('preload.cjs').matchAll(/\binvoke\(\s*'([^']+)'/g)].map((m) => m[1]));
+    const channels = new Set([...read('preload.cts').matchAll(/\binvoke\(\s*'([^']+)'/g)].map((m) => m[1]));
     const handled = new Set([...read('main.ts').matchAll(/\bhandle\('([^']+)'/g)].map((m) => m[1]));
     const declarations = read('types/ipc.ts').split('export interface IpcEvents')[0];
     const declared = new Set([...declarations.matchAll(/^ {4}'([^']+)':/gm)].map((m) => m[1]));
@@ -43,7 +44,7 @@ test('the preload exposes exactly the IPC request channels declared and register
 test('preload subscriptions forward only the payload and remove the matching listener', () => {
     const ipcRenderer = new EventEmitter();
     let api;
-    runInNewContext(read('preload.cjs'), {
+    runInNewContext(stripTypeScriptTypes(read('preload.cts')), {
         process: { platform: 'darwin' },
         require: (module) => {
             assert.equal(module, 'electron');

@@ -1,13 +1,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import catalog from '../src/i18n/catalog.cjs';
+import catalog from '../src/i18n/catalog.cts';
 
 // Static checks that catch the most common UI wiring mistakes without needing a window:
 // a script looking up an element id that does not exist, or the preload/IPC names drifting apart.
 const html = readFileSync(new URL('../src/index.html', import.meta.url), 'utf-8');
 const aiUi = readFileSync(new URL('../src/ai-ui.ts', import.meta.url), 'utf-8');
-const preload = readFileSync(new URL('../src/preload.cjs', import.meta.url), 'utf-8');
+const preload = readFileSync(new URL('../src/preload.cts', import.meta.url), 'utf-8');
 const main = readFileSync(new URL('../src/main.ts', import.meta.url), 'utf-8');
 const css = readFileSync(new URL('../src/styles.css', import.meta.url), 'utf-8');
 const rendererScript = readFileSync(new URL('../src/renderer.ts', import.meta.url), 'utf-8');

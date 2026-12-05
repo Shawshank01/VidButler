@@ -1,11 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { stripTypeScriptTypes } from 'node:module';
 import vm from 'node:vm';
 
-// markdown.js is a classic browser script. Load it into an isolated context, as a browser would.
+// markdown.ts emits a classic browser script. Load it into an isolated context, as a browser would.
 const sandbox = { URL }; // browsers provide URL globally; a bare vm context does not
-vm.runInNewContext(readFileSync(new URL('../src/markdown.js', import.meta.url), 'utf-8'), sandbox);
+vm.runInNewContext(stripTypeScriptTypes(readFileSync(new URL('../src/markdown.ts', import.meta.url), 'utf-8')), sandbox);
 const { parse, render, isSafeUrl } = sandbox.MarkdownLite;
 
 // A tiny fake DOM, just enough to verify what the renderer builds.

@@ -1,8 +1,8 @@
 import { spawn } from 'child_process';
 import type { ChildProcessWithoutNullStreams, SpawnOptionsWithoutStdio } from 'child_process';
-import { getBundledExecutablePath } from '../dependencies.js';
-import { logger } from './logger.js';
-import { spawnYtDlp } from './local-data.js';
+import { getBundledExecutablePath } from '../dependencies.ts';
+import { logger } from './logger.ts';
+import { spawnYtDlp } from './local-data.ts';
 
 export interface MediaTask {
     id: string;

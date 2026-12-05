@@ -5,9 +5,9 @@ import { getToolDeclarations } from '../src/llm/tool-registry.ts';
 import { OllamaProvider } from '../src/llm/providers/ollama.ts';
 import { OpenAICompatibleProvider } from '../src/llm/providers/openai-compatible.ts';
 import { createProvider } from '../src/llm/providers/index.ts';
-import { ProviderError } from '../src/llm/errors.js';
-import { requestJson, parseRetryAfterMs, DEFAULT_RETRIES, DEFAULT_RETRY_DELAY_MS } from '../src/llm/providers/http.js';
-import { MAX_RETRY_AFTER_MS } from '../src/llm/limits.js';
+import { ProviderError } from '../src/llm/errors.ts';
+import { requestJson, parseRetryAfterMs, DEFAULT_RETRIES, DEFAULT_RETRY_DELAY_MS } from '../src/llm/providers/http.ts';
+import { MAX_RETRY_AFTER_MS } from '../src/llm/limits.ts';
 
 const TOOLS = [
     {

@@ -1,7 +1,7 @@
-import { ProviderError } from '../errors.js';
-import { CONNECTION_TEST_TIMEOUT_MS, LOCAL_MODEL_REQUEST_TIMEOUT_MS } from '../limits.js';
-import { requestJson, requestStream, DEFAULT_RETRIES, DEFAULT_RETRY_DELAY_MS } from './http.js';
-import { isStreamable, parseStreamJson, readJsonBody, readNdjson } from './stream.js';
+import { ProviderError } from '../errors.ts';
+import { CONNECTION_TEST_TIMEOUT_MS, LOCAL_MODEL_REQUEST_TIMEOUT_MS } from '../limits.ts';
+import { requestJson, requestStream, DEFAULT_RETRIES, DEFAULT_RETRY_DELAY_MS } from './http.ts';
+import { isStreamable, parseStreamJson, readJsonBody, readNdjson } from './stream.ts';
 import type { ChatMessage, Provider, ProviderChatReply, ProviderChatRequest, ProviderOptions } from '../types.js';
 import type { CompletionToolCall, ProviderHttpRequest } from './types.js';
 
@@ -109,7 +109,7 @@ export class OllamaProvider implements Provider {
         try {
             return onTextDelta
                 ? await this.#stream(request, signal, onTextDelta)
-                : this.#toReply((await requestJson(request)).message || {});
+                : this.#toReply((await requestJson<{ message?: OllamaMessage }>(request)).message || {});
         } catch (err) {
             throw this.#explain(err);
         }
@@ -133,7 +133,7 @@ export class OllamaProvider implements Provider {
     async #stream(request: ProviderHttpRequest, signal: AbortSignal | undefined, onTextDelta: (text: string) => void): Promise<ProviderChatReply> {
         const response = await requestStream(request);
         if (!isStreamable(response)) {
-            return this.#toReply((await readJsonBody(response, this.displayName)).message || {});
+            return this.#toReply((await readJsonBody<{ message?: OllamaMessage }>(response, this.displayName)).message || {});
         }
 
         let text = '';

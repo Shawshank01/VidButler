@@ -1,12 +1,12 @@
-import { ProviderError } from '../errors.js';
+import { ProviderError } from '../errors.ts';
 import { GeminiProvider, DEFAULT_GEMINI_MODEL, THINKING_LEVELS, DEFAULT_THINKING_LEVEL } from './gemini.ts';
 import { VertexAiProvider, DEFAULT_VERTEX_AI_MODEL, VERTEX_AI_BASE_URL } from './vertex-ai.ts';
 import { OllamaProvider, DEFAULT_OLLAMA_MODEL, DEFAULT_OLLAMA_BASE_URL } from './ollama.ts';
 import { OpenAICompatibleProvider, DEFAULT_OPENAI_BASE_URL } from './openai-compatible.ts';
 import { XaiProvider, DEFAULT_XAI_BASE_URL, DEFAULT_XAI_MODEL, XAI_REASONING_EFFORTS } from './xai.ts';
 import { CohereProvider, DEFAULT_COHERE_BASE_URL, DEFAULT_COHERE_MODEL } from './cohere.ts';
-import { MESSAGES } from '../messages.js';
-import { MAX_SMALL_TRANSCRIPT_INPUT_CHARS } from '../limits.js';
+import { MESSAGES } from '../messages.ts';
+import { MAX_SMALL_TRANSCRIPT_INPUT_CHARS } from '../limits.ts';
 import type { Provider, ProviderOptions } from '../types.js';
 
 interface ProviderCapabilities {

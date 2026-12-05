@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { checkDav1dUpdate } from '../scripts/dav1d-release.mjs';
+import { checkDav1dUpdate } from '../scripts/dav1d-release.mts';
 
 const releaseIndex = 'https://download.videolan.org/pub/videolan/dav1d/';
 const current = { version: '1.5.9', sha256: 'a'.repeat(64) };

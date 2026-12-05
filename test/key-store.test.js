@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { promises as fs } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
-import { KeyStore } from '../src/llm/key-store.js';
+import { KeyStore } from '../src/llm/key-store.ts';
 
 // Reversible stand-in for Electron's safeStorage. It only needs to differ from the plaintext.
 const fakeCrypto = (available = true) => ({

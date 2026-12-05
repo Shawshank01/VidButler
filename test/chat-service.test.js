@@ -5,9 +5,9 @@ import { promises as fs } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
 import { taskManager } from '../src/core/task-manager.ts';
-import { ChatService, AiSettingsError, trimHistory } from '../src/llm/chat-service.js';
-import { KeyStore } from '../src/llm/key-store.js';
-import { DEFAULT_RETRIES, DEFAULT_RETRY_DELAY_MS } from '../src/llm/providers/http.js';
+import { ChatService, AiSettingsError, trimHistory } from '../src/llm/chat-service.ts';
+import { KeyStore } from '../src/llm/key-store.ts';
+import { DEFAULT_RETRIES, DEFAULT_RETRY_DELAY_MS } from '../src/llm/providers/http.ts';
 
 const SECRET = 'AIzaSy-super-secret-key-0000';
 

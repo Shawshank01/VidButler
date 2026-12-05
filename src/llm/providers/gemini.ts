@@ -1,8 +1,8 @@
-import { ProviderError } from '../errors.js';
-import { CONNECTION_TEST_TIMEOUT_MS, MODEL_REQUEST_TIMEOUT_MS } from '../limits.js';
-import { MESSAGES } from '../messages.js';
-import { requestJson, requestStream, DEFAULT_RETRIES, DEFAULT_RETRY_DELAY_MS } from './http.js';
-import { isStreamable, parseStreamJson, readJsonBody, readSse } from './stream.js';
+import { ProviderError } from '../errors.ts';
+import { CONNECTION_TEST_TIMEOUT_MS, MODEL_REQUEST_TIMEOUT_MS } from '../limits.ts';
+import { MESSAGES } from '../messages.ts';
+import { requestJson, requestStream, DEFAULT_RETRIES, DEFAULT_RETRY_DELAY_MS } from './http.ts';
+import { isStreamable, parseStreamJson, readJsonBody, readSse } from './stream.ts';
 import type { ChatMessage, Provider, ProviderChatReply, ProviderChatRequest, ProviderOptions, ToolDeclaration } from '../types.js';
 
 interface GeminiStep {
@@ -133,7 +133,7 @@ export class GeminiProvider implements Provider {
     /** Check that the key and model are valid without spending any tokens. */
     async testConnection({ signal }: { signal?: AbortSignal } = {}) {
         this.#requireKey();
-        const info = await requestJson({
+        const info = await requestJson<{ displayName?: string; name?: string }>({
             fetchImpl: this.fetchImpl,
             providerName: this.displayName,
             url: this.#modelUrl(),

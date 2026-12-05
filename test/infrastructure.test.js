@@ -3,9 +3,9 @@ import assert from 'node:assert/strict';
 import { promises as fs } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
-import { SettingsStore } from '../src/settings-store.js';
-import { logger, redactArgs, redactText, setLogSink } from '../src/core/logger.js';
-import { getBundledExecutablePath, getBundledToolsDir, setupEnvironmentPaths } from '../src/dependencies.js';
+import { SettingsStore } from '../src/settings-store.ts';
+import { logger, redactArgs, redactText, setLogSink } from '../src/core/logger.ts';
+import { getBundledExecutablePath, getBundledToolsDir, setupEnvironmentPaths } from '../src/dependencies.ts';
 
 const tempDir = () => fs.mkdtemp(join(tmpdir(), 'ytdl-infra-test-'));
 

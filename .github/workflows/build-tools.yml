@@ -74,7 +74,7 @@ jobs:
       if: inputs.scope == 'all' || inputs.scope == '' || (inputs.scope == 'mac' && startsWith(matrix.target, 'darwin-')) || (inputs.scope == 'windows' && startsWith(matrix.target, 'win32-'))
       env:
         TOOL_TARGET: ${{ matrix.target }}
-      run: node scripts/prepare-tools.mjs
+      run: node scripts/prepare-tools.mts
 
     - name: Build Windows FFmpeg with LLVM-MinGW
       if: startsWith(matrix.target, 'win32-') && (inputs.scope == 'all' || inputs.scope == '' || inputs.scope == 'windows')

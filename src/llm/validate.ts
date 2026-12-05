@@ -4,8 +4,8 @@
 // file path is validated here first. Tools build their argument arrays from these validated
 // values; the model never supplies raw command-line flags (see the guarded passthrough).
 
-import { MAX_CLIP_TIMESTAMP_MS } from './limits.js';
-import { MESSAGES } from './messages.js';
+import { MAX_CLIP_TIMESTAMP_MS } from './limits.ts';
+import { MESSAGES } from './messages.ts';
 
 export class ValidationError extends Error {
     constructor(message: string) {

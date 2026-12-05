@@ -1,4 +1,4 @@
-import { MESSAGES } from '../messages.js';
+import { MESSAGES } from '../messages.ts';
 import { aacEncoderArgs, isH264VideoToolboxError, videoBitrate } from '../../core/encoding.ts';
 import { validateEnum, validateIntRange, validateTimestamp, validateUrl, ValidationError } from '../validate.ts';
 import { AUDIO_FORMATS, defineTool, runDownload, urlProperty } from './common.ts';

@@ -1,9 +1,9 @@
 import type {
     runYtDlp, reEncodeToMp4, listSubtitles, downloadWithHardsub, getFormatInfo
 } from '../core/tools.ts';
-import type { checkSystemDependencies } from '../dependencies.js';
+import type { checkSystemDependencies } from '../dependencies.ts';
 import type { AiContext, AiEvent, AiSendResult, AiSettingsSnapshot, AiSettingsUpdate, AiTestConnectionOptions } from '../llm/types.js';
-import type { AppUpdateService } from '../update.js';
+import type { AppUpdateService } from '../update.ts';
 
 type UserSettings = Record<string, unknown>;
 type DeleteLocalDataResult = { ok: true } | { ok: false; cancelled?: boolean; error?: string };

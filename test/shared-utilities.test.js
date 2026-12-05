@@ -1,10 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { stripTypeScriptTypes } from 'node:module';
 import { setImmediate } from 'node:timers/promises';
 import { runInNewContext } from 'node:vm';
 import ts from 'typescript';
-import classification from '../src/log-classification.cjs';
+import classification from '../src/log-classification.cts';
 
 const read = (name) => readFileSync(new URL(`../src/${name}`, import.meta.url), 'utf8');
 const renderer = ts.transpileModule(read('renderer.ts'), {
@@ -14,7 +15,7 @@ const renderer = ts.transpileModule(read('renderer.ts'), {
 
 test('log classifications work in Node and classic scripts with distinct filtering policies', () => {
     const context = {};
-    runInNewContext(read('log-classification.cjs'), context);
+    runInNewContext(stripTypeScriptTypes(read('log-classification.cts')), context);
     for (const rules of [classification, context.LogClassification]) {
         assert.equal(rules.isProgressLine('[download] 50% of 10MiB'), true);
         assert.equal(rules.isProgressLine('[download] Destination: file.mp4'), false);
@@ -34,7 +35,7 @@ test('shared proxy helper reads the current controls', () => {
         proxyEnabled: { checked: true }, proxyType: { value: 'socks5' }, proxyAddress: { value: ' localhost:1080 ' }
     };
     const context = { window: {}, document: { getElementById: (id) => elements[id] } };
-    runInNewContext(read('shared-context.js'), context);
+    runInNewContext(stripTypeScriptTypes(read('shared-context.ts')), context);
     assert.equal(context.window.SharedContext.getProxyUrl(), 'socks5://localhost:1080/');
     elements.proxyType.value = 'http';
     elements.proxyAddress.value = ' [::1]:8118 ';
@@ -73,7 +74,7 @@ test('renderer restores the proxy type, keeps existing settings on SOCKS5, and s
                 addEventListener: (_event, listener) => { initialize = listener; }
             }
         };
-        runInNewContext(read('shared-context.js'), context);
+        runInNewContext(stripTypeScriptTypes(read('shared-context.ts')), context);
         runInNewContext(renderer, context);
         await initialize();
 

@@ -6,11 +6,11 @@ import { tmpdir } from 'os';
 import { join } from 'path';
 import { runAgent, shapeResult } from '../src/llm/agent.ts';
 import { TOOLS, getToolDeclarations, getRisk, getTool } from '../src/llm/tool-registry.ts';
-import { ProviderError } from '../src/llm/errors.js';
-import { buildSystemPrompt } from '../src/llm/prompt.js';
+import { ProviderError } from '../src/llm/errors.ts';
+import { buildSystemPrompt } from '../src/llm/prompt.ts';
 import { resolveFormatCode, videoFormatArgs } from '../src/llm/tools/download.ts';
-import catalog from '../src/i18n/catalog.cjs';
-import { MESSAGES } from '../src/llm/messages.js';
+import catalog from '../src/i18n/catalog.cts';
+import { MESSAGES } from '../src/llm/messages.ts';
 import { taskManager } from '../src/core/task-manager.ts';
 
 /** A scripted provider: returns the queued replies in order and records what it was sent. */

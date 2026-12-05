@@ -1,7 +1,7 @@
-import { ProviderError } from '../errors.js';
-import { CONNECTION_TEST_TIMEOUT_MS, MODEL_REQUEST_TIMEOUT_MS } from '../limits.js';
-import { requestJson, requestStream, DEFAULT_RETRIES, DEFAULT_RETRY_DELAY_MS } from './http.js';
-import { isStreamable, parseStreamJson, readJsonBody, readSse } from './stream.js';
+import { ProviderError } from '../errors.ts';
+import { CONNECTION_TEST_TIMEOUT_MS, MODEL_REQUEST_TIMEOUT_MS } from '../limits.ts';
+import { requestJson, requestStream, DEFAULT_RETRIES, DEFAULT_RETRY_DELAY_MS } from './http.ts';
+import { isStreamable, parseStreamJson, readJsonBody, readSse } from './stream.ts';
 import type { ChatMessage, Provider, ProviderChatReply, ProviderChatRequest, ProviderOptions } from '../types.js';
 import type { ProviderHttpRequest } from './types.js';
 
@@ -152,7 +152,7 @@ export class XaiProvider implements Provider {
         if (onTextDelta) {
             return this.#streamResponse({ ...request, body: { ...request.body, stream: true } }, onTextDelta, signal);
         }
-        const data = await requestJson(request);
+        const data = await requestJson<XaiResponse>(request);
         return this.#parseResponse(data);
     }
 

@@ -1,5 +1,5 @@
-import { MAX_HISTORY_MESSAGES } from './limits.js';
-import { MESSAGES } from './messages.js';
+import { MAX_HISTORY_MESSAGES } from './limits.ts';
+import { MESSAGES } from './messages.ts';
 import type { ChatMessage } from './types.js';
 
 const DEFAULT_MAX_MESSAGES = MAX_HISTORY_MESSAGES;

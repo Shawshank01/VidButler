@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { PROFILE_DATA_ENTRIES } from "../src/core/local-data.js";
+import { PROFILE_DATA_ENTRIES } from "../src/core/local-data.ts";
 
 test("release workflow preserves the Homebrew cask settings", async () => {
   const workflow = await readFile(new URL("../.github/workflows/release.yml", import.meta.url), "utf8");

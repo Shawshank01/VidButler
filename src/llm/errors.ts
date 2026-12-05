@@ -1,0 +1,74 @@
+// Errors raised by LLM providers, with a stable `kind` so the UI can show a helpful message.
+
+type ErrorKind = 'auth' | 'rate_limit' | 'not_found' | 'bad_request' | 'server' | 'network' | 'aborted' | 'bad_response';
+
+interface ErrorDetails {
+    model?: string;
+    retryAfterMs?: number | null;
+}
+
+export class ProviderError extends Error {
+    declare kind: ErrorKind;
+    declare status: number;
+    declare retryAfterMs: number | null;
+    declare retryable?: boolean;
+
+    constructor(message: string, { kind = 'server', status = 0, retryAfterMs = null }: ErrorDetails & { kind?: ErrorKind; status?: number } = {}) {
+        super(message);
+        this.name = 'ProviderError';
+        this.kind = kind;
+        this.status = status;
+        this.retryAfterMs = retryAfterMs;
+    }
+}
+
+/** Pull a human-readable message out of a provider error response body. */
+function extractMessage(bodyText: string) {
+    if (!bodyText) return '';
+    try {
+        const body = JSON.parse(bodyText);
+        if (typeof body?.error === 'string') return body.error;
+        if (typeof body?.error?.message === 'string') return body.error.message;
+        if (typeof body?.message === 'string') return body.message;
+    } catch { /* not JSON */ }
+    return bodyText.slice(0, 300);
+}
+
+/**
+ * Convert a non-2xx HTTP response into a ProviderError with an actionable message.
+ */
+export function errorFromResponse(providerName: string, status: number, bodyText: string, { model, retryAfterMs = null }: ErrorDetails = {}) {
+    const detail = extractMessage(bodyText);
+
+    if (status === 429) {
+        const waitAdvice = typeof retryAfterMs === 'number' && retryAfterMs >= 1000
+            ? `Wait ${Math.ceil(retryAfterMs / 1000)} s`
+            : 'Wait a moment';
+        return new ProviderError(
+            `${providerName} rate limit or quota reached. ${waitAdvice}, switch provider, or use Classic mode.${detail ? ` (${detail})` : ''}`,
+            { kind: 'rate_limit', status, retryAfterMs }
+        );
+    }
+    if (status === 401 || status === 403 || /api key not valid|API_KEY_INVALID/i.test(detail)) {
+        return new ProviderError(
+            `${providerName} rejected the API key. Check it in settings.${detail ? ` (${detail})` : ''}`,
+            { kind: 'auth', status, retryAfterMs }
+        );
+    }
+    if (status === 404) {
+        return new ProviderError(
+            `${providerName} could not find ${model ? `model "${model}"` : 'the requested resource'}. Check the model ID in settings.${detail ? ` (${detail})` : ''}`,
+            { kind: 'not_found', status, retryAfterMs }
+        );
+    }
+    if (status >= 500) {
+        return new ProviderError(
+            `${providerName} is having problems (HTTP ${status}). This is on their side, not yours: try again in a minute, switch provider in AI Settings, or use Classic mode.${detail ? ` (${detail})` : ''}`,
+            { kind: 'server', status, retryAfterMs }
+        );
+    }
+    return new ProviderError(
+        `${providerName} rejected the request (HTTP ${status})${detail ? `: ${detail}` : '.'}`,
+        { kind: 'bad_request', status, retryAfterMs }
+    );
+}

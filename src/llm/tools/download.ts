@@ -9,7 +9,7 @@ import {
     ValidationError
 } from '../validate.ts';
 import { TOOL_NAMES } from './names.ts';
-import { MESSAGES } from '../messages.js';
+import { MESSAGES } from '../messages.ts';
 import { AUDIO_FORMATS, defineTool, playlistProperty, playlistRisk, resolveSubtitle, runDownload, urlProperty } from './common.ts';
 
 /**

@@ -210,7 +210,7 @@
         if (window.MarkdownLite && window.MarkdownLite.isSafeUrl(url)) window.electronAPI.openExternal(url);
     }
 
-    // Assistant text is Markdown. It is rendered with DOM calls only (see markdown.js), so model or
+    // Assistant text is Markdown. It is rendered with DOM calls only (see markdown.ts), so model or
     // website text can never inject markup. If anything goes wrong we fall back to plain text.
     function fillMessage(el: HTMLElement, kind: MessageKind, text: string) {
         el.dataset.rawText = text;

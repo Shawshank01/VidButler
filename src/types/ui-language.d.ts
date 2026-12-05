@@ -2,7 +2,7 @@ export type UiTranslator = (key: string, values?: Record<string, unknown>) => st
 
 declare global {
     interface Window {
-        UiCatalog: typeof import('../i18n/catalog.cjs');
+        UiCatalog: typeof import('../i18n/catalog.cts');
         UiLanguage: {
             text: UiTranslator;
             label(element: HTMLElement, key: string): void;

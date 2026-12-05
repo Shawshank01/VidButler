@@ -17,39 +17,15 @@ jobs:
     - name: Check out repository
       uses: actions/checkout@v7
 
+    - name: Install Node.js
+      uses: actions/setup-node@v7
+      with:
+        node-version: 26
+
     - name: Update upstream tool versions
-      shell: bash
       env:
         GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      run: |
-        node --input-type=module <<'NODE'
-        import fs from 'node:fs';
-        import { checkDav1dUpdate } from './scripts/dav1d-release.mjs';
-        const versions = JSON.parse(fs.readFileSync('tools-versions.json', 'utf8'));
-        const get = async (url) => {
-          const headers = { 'User-Agent': 'vidbutler-tool-check' };
-          if (process.env.GITHUB_TOKEN) {
-            headers.Authorization = `Bearer ${process.env.GITHUB_TOKEN}`;
-          }
-          const response = await fetch(url, { headers });
-          if (!response.ok) throw new Error(`${response.status} ${url}`);
-          return response.json();
-        };
-        const yt = await get('https://api.github.com/repos/yt-dlp/yt-dlp/releases/latest');
-        const ffmpegTags = await get('https://api.github.com/repos/FFmpeg/FFmpeg/tags?per_page=100');
-        const latestFfmpegTag = ffmpegTags
-          .map((t) => t.name)
-          .filter((name) => /^n\d+\.\d+(\.\d+)?$/.test(name))
-          .sort((a, b) => b.localeCompare(a, undefined, { numeric: true }))[0];
-        const deno = await get('https://api.github.com/repos/denoland/deno/releases/latest');
-        versions['yt-dlp'] = yt.tag_name;
-        if (latestFfmpegTag) {
-          versions['ffmpeg'] = latestFfmpegTag.replace(/^n/, '');
-        }
-        versions['deno'] = deno.tag_name.replace(/^v/, '');
-        versions.dav1d = await checkDav1dUpdate(versions.dav1d);
-        fs.writeFileSync('tools-versions.json', `${JSON.stringify(versions, null, 2)}\n`);
-        NODE
+      run: node scripts/update-tool-versions.mts
 
     - name: Open update pull request
       uses: peter-evans/create-pull-request@v8

@@ -1,6 +1,6 @@
-import { ProviderError } from './errors.js';
-import { MAX_TRANSCRIPT_INPUT_CHARS, MAX_TRANSCRIPT_NOTE_TARGET_CHARS } from './limits.js';
-import { MESSAGES } from './messages.js';
+import { ProviderError } from './errors.ts';
+import { MAX_TRANSCRIPT_INPUT_CHARS, MAX_TRANSCRIPT_NOTE_TARGET_CHARS } from './limits.ts';
+import { MESSAGES } from './messages.ts';
 
 import type { ToolContext, TranscriptContent } from './tools/common.ts';
 import type { ChatProvider, RetryInfo } from './types.js';

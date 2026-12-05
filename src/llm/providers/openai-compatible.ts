@@ -1,7 +1,7 @@
-import { ProviderError } from '../errors.js';
-import { CONNECTION_TEST_TIMEOUT_MS, MODEL_REQUEST_TIMEOUT_MS } from '../limits.js';
-import { requestJson, requestStream, DEFAULT_RETRIES, DEFAULT_RETRY_DELAY_MS } from './http.js';
-import { isStreamable, parseStreamJson, readJsonBody, readSse } from './stream.js';
+import { ProviderError } from '../errors.ts';
+import { CONNECTION_TEST_TIMEOUT_MS, MODEL_REQUEST_TIMEOUT_MS } from '../limits.ts';
+import { requestJson, requestStream, DEFAULT_RETRIES, DEFAULT_RETRY_DELAY_MS } from './http.ts';
+import { isStreamable, parseStreamJson, readJsonBody, readSse } from './stream.ts';
 import type { ChatMessage, Provider, ProviderChatReply, ProviderChatRequest, ProviderOptions } from '../types.js';
 import type { CompletionToolCall, ProviderHttpRequest } from './types.js';
 
@@ -259,7 +259,7 @@ export class OpenAICompatibleProvider implements Provider {
             return this.#stream({ ...request, body: { ...request.body, stream: true } }, signal, onTextDelta);
         }
 
-        const data = await requestJson(request);
+        const data = await requestJson<CompletionResponse>(request);
         return this.#toReply(data);
     }
 }

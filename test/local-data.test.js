@@ -7,7 +7,7 @@ import { once } from 'node:events';
 import {
     AI_KEYS_FILE, SETTINGS_FILE, TOOL_DATA_DIR, deleteLocalDataFiles, getScratchDirectory,
     isManagedDownloadFolder, lockToolData, prepareToolData, spawnYtDlp, toolEnvironment, unlockToolData
-} from '../src/core/local-data.js';
+} from '../src/core/local-data.ts';
 
 async function makeProfile(t) {
     const root = await fs.mkdtemp(join(tmpdir(), 'vidbutler-local-data-test-'));

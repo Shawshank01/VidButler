@@ -1,12 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Conversation } from '../src/llm/conversation.ts';
-import { ConfirmationBroker } from '../src/llm/confirmations.js';
-import { redactSecrets } from '../src/llm/redact.js';
-import { sanitizeProviderConfig, AiSettingsError } from '../src/llm/provider-settings.js';
+import { ConfirmationBroker } from '../src/llm/confirmations.ts';
+import { redactSecrets } from '../src/llm/redact.ts';
+import { sanitizeProviderConfig, AiSettingsError } from '../src/llm/provider-settings.ts';
 import { OllamaProvider } from '../src/llm/providers/ollama.ts';
 import { GeminiProvider } from '../src/llm/providers/gemini.ts';
-import { ProviderError } from '../src/llm/errors.js';
+import { ProviderError } from '../src/llm/errors.ts';
 
 function streamResponse(chunks, { status = 200 } = {}) {
     const encoder = new TextEncoder();
@@ -189,7 +189,7 @@ test('TOOL_NAMES and the registered tools are the same set', async () => {
 
 test('the system prompt only mentions tools and parameters that exist', async () => {
     const { getToolDeclarations } = await import('../src/llm/tool-registry.ts');
-    const { buildSystemPrompt } = await import('../src/llm/prompt.js');
+    const { buildSystemPrompt } = await import('../src/llm/prompt.ts');
     const known = new Set();
     for (const decl of getToolDeclarations()) {
         known.add(decl.name);
@@ -202,7 +202,7 @@ test('the system prompt only mentions tools and parameters that exist', async ()
 });
 
 test('the system prompt directs the assistant to decline non-media requests before using tools', async () => {
-    const { buildSystemPrompt } = await import('../src/llm/prompt.js');
+    const { buildSystemPrompt } = await import('../src/llm/prompt.ts');
     const prompt = buildSystemPrompt();
     const scope = prompt.split('\n\n')[1];
     assert.match(scope, /^Scope:/);
@@ -217,7 +217,7 @@ test('the system prompt directs the assistant to decline non-media requests befo
 
 test('hardsub instructions use one download tool for a video with subtitles at the top', async () => {
     const { getToolDeclarations } = await import('../src/llm/tool-registry.ts');
-    const { buildSystemPrompt } = await import('../src/llm/prompt.js');
+    const { buildSystemPrompt } = await import('../src/llm/prompt.ts');
     const prompt = buildSystemPrompt();
     assert.match(prompt, /subtitles at the top or bottom, use download_with_hardsub as the only download tool/);
     assert.match(prompt, /Pass position: "top" or "bottom" when requested/);
@@ -232,7 +232,7 @@ test('hardsub instructions use one download tool for a video with subtitles at t
 // ---------- security ----------
 
 test('settings-schema: only known classic settings with valid values pass', async () => {
-    const { sanitizeClassicSettings } = await import('../src/settings-schema.js');
+    const { sanitizeClassicSettings } = await import('../src/settings-schema.ts');
     assert.deepEqual(
         sanitizeClassicSettings({
             downloadFolder: '/Users/me/Videos',
@@ -275,7 +275,7 @@ test('deleteTemporaryFiles only deletes files that a finished task offered', asy
 
 test('URLs the user did not type need confirmation, even for low-risk tools', async () => {
     const { runAgent } = await import('../src/llm/agent.ts');
-    const { isForeignUrl } = await import('../src/llm/provenance.js');
+    const { isForeignUrl } = await import('../src/llm/provenance.ts');
     const history = [{ role: 'user', text: 'please grab https://example.com/watch?v=1.' }];
     assert.equal(isForeignUrl(history, 'https://example.com/watch?v=1'), false);
     assert.equal(isForeignUrl(history, 'https://evil.example/x'), true);
