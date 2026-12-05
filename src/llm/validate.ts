@@ -67,7 +67,7 @@ export function validateFormatCode(value: unknown, name = 'format_code') {
 
 /**
  * A file name (or fragment of one, such as a video ID) inside the download folder.
- * Path separators and traversal are rejected so the model cannot reach outside the folder.
+ * Allow dots within a name while rejecting path separators and standalone directory markers.
  */
 export function validateFileHint(value: unknown, name = 'file') {
     if (typeof value !== 'string') {
@@ -77,7 +77,7 @@ export function validateFileHint(value: unknown, name = 'file') {
     if (trimmed.length === 0 || trimmed.length > 255) {
         throw new ValidationError(`"${name}" must be between 1 and 255 characters.`);
     }
-    if (/[/\\]/.test(trimmed) || trimmed.includes('..') || hasControlChars(trimmed)) {
+    if (/[/\\]/.test(trimmed) || trimmed === '.' || trimmed === '..' || hasControlChars(trimmed)) {
         throw new ValidationError(`"${name}" must be a file name from list_downloads, not a path.`);
     }
     return trimmed;

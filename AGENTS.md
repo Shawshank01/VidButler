@@ -116,7 +116,7 @@ Transcript summary mode passes short transcripts through as timestamped text. Fo
 
 ## 4. Design decisions and invariants (do not break these)
 
-1. **The model never gets a shell and never supplies raw flags.** Tools build argument arrays from validated values (`validate.ts`). URLs must be `http(s)` without whitespace; file names cannot contain `/`, `\` or `..`; language and format codes are pattern-checked.
+1. **The model never gets a shell and never supplies raw flags.** Tools build argument arrays from validated values (`validate.ts`). URLs must be `http(s)` without whitespace. File names may contain dots and must exclude path separators, control characters, and the standalone names `.` and `..`. Language and format codes are pattern-checked.
 2. **The download folder, cookie browser and proxy come from the user's UI settings.** `context.ts` checks the browser allowlist and proxy URL on every message. A supplied download folder must be an existing absolute directory. Many tools require a folder, including all tools that write user media files.
 3. **The confirmation mode controls approvals.** The settings are `always`, `risky` (default), and `never`. When a call requires confirmation, a missing callback or a prompt left unanswered for five minutes causes denial.
 4. **Tool output is untrusted data** (video titles, subtitles, error text): the system prompt says so. Replies are rendered with DOM calls only. **Never use `innerHTML` for model text** (a test enforces this in `ai-ui.ts`).

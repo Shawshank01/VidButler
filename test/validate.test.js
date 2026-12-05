@@ -53,7 +53,8 @@ test('validateFormatCode', () => {
 
 test('validateFileHint blocks path traversal', () => {
     assert.equal(validateFileHint('My Video [abc123].mp4'), 'My Video [abc123].mp4');
-    for (const bad of ['../secret', 'a/b.mp4', 'a\\b.mp4', '..', '/etc/passwd', '']) {
+    assert.equal(validateFileHint('My Video... [abc123].mp4'), 'My Video... [abc123].mp4');
+    for (const bad of ['../secret', '..\\secret', 'a/b.mp4', 'a\\b.mp4', '.', '..', '/etc/passwd', 'a\nb.mp4', '']) {
         assert.throws(() => validateFileHint(bad), ValidationError);
     }
 });

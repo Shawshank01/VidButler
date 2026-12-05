@@ -1107,17 +1107,18 @@ test('high-risk tools need confirmation; declining blocks execution (risky mode)
 });
 
 test('approved delete only removes regular files inside the download folder', async () => {
-    const folder = await makeFolder({ 'tmp.vtt': 'x', 'keep.mp4': 'y' });
+    const file = 'Caption title... [abc123].vtt';
+    const folder = await makeFolder({ [file]: 'x', 'keep.mp4': 'y' });
     await fs.mkdir(join(folder, 'subdir'));
     const outside = await makeFolder({ 'victim.txt': 'precious' });
 
     const provider = scriptedProvider([
         {
             toolCalls: [
-                call('delete_files', { files: ['tmp.vtt', 'subdir', 'missing.txt', '../victim.txt', join(outside, 'victim.txt')] })
+                call('delete_files', { files: [file, 'subdir', 'missing.txt', '../victim.txt', join(outside, 'victim.txt')] })
             ]
         },
-        { toolCalls: [call('delete_files', { files: ['tmp.vtt'] }, 'c2')] },
+        { toolCalls: [call('delete_files', { files: [file] }, 'c2')] },
         { text: 'done' }
     ]);
     const history = [];
@@ -1132,8 +1133,8 @@ test('approved delete only removes regular files inside the download folder', as
     assert.match(first.result.error, /not a path/);
     await fs.access(join(outside, 'victim.txt'));
     // The valid follow-up call (made after the rejected one) deletes only the named file.
-    assert.deepEqual(second.result.deleted, ['tmp.vtt']);
-    await assert.rejects(fs.access(join(folder, 'tmp.vtt')));
+    assert.deepEqual(second.result.deleted, [file]);
+    await assert.rejects(fs.access(join(folder, file)));
     await fs.access(join(folder, 'keep.mp4'));
 });
 

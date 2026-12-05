@@ -197,26 +197,27 @@ test('probeMedia and getLocalMediaInfo report error on missing or invalid file',
     assert.ok(invalidRes.error);
 });
 
-test('probeMedia inspects a real media file with ffprobe', async () => {
+test('get_local_media_info inspects a real media file with an ellipsis in its name', async (t) => {
     const dir = await makeFolder({});
-    const testAudio = join(dir, 'test_sample.mp3');
+    t.after(() => fs.rm(dir, { recursive: true, force: true }));
+    const file = 'Sample audio... [abc123].mp3';
 
     // Create a 0.5s audio file with silence using ffmpeg
     const create = spawnSync('ffmpeg', [
         '-y', '-f', 'lavfi', '-i', 'anullsrc=r=44100:cl=stereo',
         '-t', '0.5',
         '-c:a', 'libmp3lame',
-        testAudio
+        join(dir, file)
     ]);
 
     if (create.status !== 0) {
-        // Skip if ffmpeg cannot generate audio in this environment
+        t.skip('FFmpeg could not generate the audio fixture.');
         return;
     }
 
-    const res = await getLocalMediaInfo(dir, 'test_sample');
+    const res = await getTool('get_local_media_info').run({ file }, { downloadFolder: dir });
     assert.equal(res.ok, true);
-    assert.equal(res.file, 'test_sample.mp3');
+    assert.equal(res.file, file);
     assert.equal(res.audio?.codec, 'mp3');
     assert.equal(res.audio?.channels, 2);
     assert.equal(res.audio?.sample_rate_hz, 44100);
