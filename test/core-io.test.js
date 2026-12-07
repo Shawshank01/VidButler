@@ -8,6 +8,7 @@ import { attachLineStreamFilters } from '../src/core/log-filter.ts';
 import { findHardsubSourceFiles, findMatchingThumbnail } from '../src/core/media-files.ts';
 import { buildFfmpegHardsubArgs, buildFfmpegReEncodeArgs, runFfmpegWithCodecFallback } from '../src/core/ffmpeg.ts';
 import { taskManager } from '../src/core/task-manager.ts';
+import { publishFiles } from '../src/core/publish-files.ts';
 import { cancelCurrentTask, deleteTemporaryFiles, downloadSubtitle, downloadWithHardsub, listSubtitles, reEncodeToMp4, runYtDlp } from '../src/core/tools.ts';
 import { getTool } from '../src/llm/tool-registry.ts';
 
@@ -20,6 +21,24 @@ async function makeFolder(files) {
     }
     return dir;
 }
+
+test('AI publication reuses matching files and rolls back a batch that collides', async (t) => {
+    const root = await fs.mkdtemp(join(tmpdir(), 'vidbutler-publish-test-'));
+    t.after(() => fs.rm(root, { recursive: true, force: true }));
+    const stage = join(root, 'stage');
+    const folder = join(root, 'saved');
+    await fs.mkdir(stage);
+    await fs.mkdir(folder);
+    await fs.writeFile(join(stage, 'clip.mp4'), 'clip');
+    await fs.writeFile(join(folder, 'clip.mp4'), 'clip');
+    assert.deepEqual(await publishFiles(stage, folder, ['clip.mp4']), { files: ['clip.mp4'], existing_files: ['clip.mp4'] });
+
+    await fs.writeFile(join(stage, 'new.vtt'), 'WEBVTT');
+    await fs.writeFile(join(folder, 'clip.mp4'), 'edit');
+    await assert.rejects(publishFiles(stage, folder, ['new.vtt', 'clip.mp4']), /Destination already exists/);
+    assert.deepEqual(await fs.readdir(folder), ['clip.mp4']);
+    assert.equal(await fs.readFile(join(folder, 'clip.mp4'), 'utf8'), 'edit');
+});
 
 test('Classic subtitle downloads require a nonempty VTT reported by yt-dlp', async (t) => {
     const dir = await fs.mkdtemp(join(tmpdir(), 'ytdl-subtitle-check-'));
@@ -94,7 +113,7 @@ test('AI subtitle downloads share saved-file verification and return the verifie
                 const reportFlag = args.indexOf('--print-to-file');
                 assert.equal(args[reportFlag + 1], 'after_video:%(requested_downloads.:.__files_to_move)j');
                 if (contents !== null) {
-                    const path = join(folder, 'new.en.vtt');
+                    const path = join(args[args.indexOf('-P') + 1], 'new.en.vtt');
                     writeFileSync(path, contents);
                     writeFileSync(args[reportFlag + 2], JSON.stringify([{ [path]: path }]) + '\n');
                 }

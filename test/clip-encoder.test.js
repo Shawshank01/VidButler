@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { taskManager } from '../src/core/task-manager.ts';
 import { runAgent } from '../src/llm/agent.ts';
 import { MESSAGES } from '../src/llm/messages.ts';
@@ -24,9 +24,10 @@ function stubDownloads(t, responses) {
                 console.error(error);
                 process.exitCode = 1;
             } else {
+                if (filename) require('node:fs').writeFileSync(filename, 'clip');
                 require('node:fs').writeFileSync(report, filename + '\\n');
             }
-        `, report, error || '', filename ? join(downloadFolder, filename) : '']);
+        `, report, error || '', filename ? join(argValue(args, '-P'), filename) : '']);
     });
 }
 
@@ -64,9 +65,12 @@ test('a VideoToolbox failure retries the same section with the default encoder',
     assert.match(argValue(preferred, '--downloader-args'), /h264_videotoolbox.*-b:v 12000k/);
     assert.equal(argValue(fallback, '--downloader-args'),
         'ffmpeg_o:-abort_on empty_output -b:v 12000k -c:a aac_at -aac_at_mode cvbr -b:a 128k -f mp4');
-    for (const flag of ['--download-sections', '--cookies-from-browser', '--proxy', '-P', '-o']) {
+    for (const flag of ['--download-sections', '--cookies-from-browser', '--proxy', '-o']) {
         assert.equal(argValue(fallback, flag), argValue(preferred, flag));
     }
+    assert.equal(dirname(argValue(preferred, '-P')), downloadFolder);
+    assert.equal(dirname(argValue(fallback, '-P')), downloadFolder);
+    assert.notEqual(argValue(preferred, '-P'), argValue(fallback, '-P'));
     assert.equal(fallback.at(-1), preferred.at(-1));
     assert.deepEqual(progress, [MESSAGES.clipVideoToolboxFallback]);
     assert.deepEqual(result.files, ['Sample.mp4']);

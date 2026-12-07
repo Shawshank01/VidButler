@@ -5,7 +5,7 @@ import { promises as fs } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
 import { taskManager } from '../src/core/task-manager.ts';
-import { ChatService, AiSettingsError, trimHistory } from '../src/llm/chat-service.ts';
+import { ChatService, AiSettingsError, HistoryChoiceRequired, trimHistory } from '../src/llm/chat-service.ts';
 import { KeyStore } from '../src/llm/key-store.ts';
 import { DEFAULT_RETRIES, DEFAULT_RETRY_DELAY_MS } from '../src/llm/providers/http.ts';
 
@@ -306,7 +306,7 @@ test('send: a saved thumbnail remains visible and Gemini accepts a follow-up aft
             const [manifest, thumbnail] = process.argv.slice(1);
             writeFileSync(thumbnail, 'image');
             writeFileSync(manifest, JSON.stringify([{ [thumbnail]: thumbnail }]));
-        `, args[report + 2], join(dir, filename)]);
+        `, args[report + 2], join(args[args.indexOf('-P') + 1], filename)]);
     });
     const result = await service.send(`Download the thumbnail of ${url}`, { downloadFolder: dir });
     assert.equal(result.ok, false);
@@ -673,4 +673,90 @@ test('trimHistory drops whole oldest turns and never starts mid-turn', () => {
     const short = [{ role: 'user', text: 'a' }];
     trimHistory(short, 40);
     assert.equal(short.length, 1);
+});
+
+test('switching models after a quota failure retains completed work without the old session', async () => {
+    const fetchImpl = fakeFetch([geminiCall('list_downloads'), { status: 429, json: { error: { message: 'Quota reached' } } }, geminiText('second')]);
+    const { service, dir } = await makeService({ fetchImpl });
+    await fs.writeFile(join(dir, 'saved.mp4'), 'saved');
+    assert.equal((await service.send('List my files', { downloadFolder: dir })).ok, false);
+    await service.setSettings({ providerConfig: { type: 'gemini', model: 'new-model' } });
+    assert.equal((await service.send('Continue', { downloadFolder: dir })).ok, true);
+    const body = fetchImpl.calls[2].body;
+    assert.equal(body.model, 'new-model');
+    assert.match(JSON.stringify(body.input), /List my files/);
+    assert.match(JSON.stringify(body.input), /Previous tool result.*saved\.mp4/);
+    assert.doesNotMatch(JSON.stringify(body.input), /call_1|int_call|function_result/);
+    assert.equal(body.previous_interaction_id, undefined);
+});
+
+test('a concurrent model change keeps the current request on its original session', async (t) => {
+    const fetchImpl = fakeFetch([geminiText('first'), geminiText('second'), geminiText('third')]);
+    const { service } = await makeService({ fetchImpl });
+    assert.equal((await service.send('Private previous turn')).ok, true);
+    t.mock.method(service.aiSettings, 'secrets', async () => {
+        await service.setSettings({ providerConfig: { type: 'gemini', model: 'new-model' } });
+        return [SECRET];
+    });
+    assert.equal((await service.send('Continue')).ok, true);
+    assert.equal(fetchImpl.calls[1].body.model, 'gemini-3.5-flash-lite');
+    assert.equal(fetchImpl.calls[1].body.previous_interaction_id, 'int_text');
+    assert.equal((await service.send('Continue with the new model')).ok, true);
+    assert.equal(fetchImpl.calls[2].body.model, 'new-model');
+    assert.match(JSON.stringify(fetchImpl.calls[2].body.input), /Private previous turn/);
+    assert.equal(fetchImpl.calls[2].body.previous_interaction_id, undefined);
+});
+
+test('a different server requires a matching history choice before saving or sending', async () => {
+    const reply = () => new Response('{"message":{"content":"Ready."},"done":true}\n');
+    const fetchImpl = fakeFetch([reply(), reply(), reply()]);
+    const { service, getStored } = await makeService({
+        fetchImpl, withKey: false,
+        savedSettings: { aiProvider: 'ollama', aiProviderConfigs: { ollama: { baseUrl: 'http://127.0.0.1:11434' } } }
+    });
+    assert.equal((await service.send('Private previous turn')).ok, true);
+    const second = { providerConfig: { type: 'ollama', baseUrl: 'http://127.0.0.1:11435' } };
+    let target;
+    await assert.rejects(service.setSettings(second), (error) => {
+        assert.ok(error instanceof HistoryChoiceRequired);
+        assert.equal(error.destination.server, second.providerConfig.baseUrl);
+        target = error.destination.target;
+        return true;
+    });
+    assert.equal(getStored().aiProviderConfigs.ollama.baseUrl, 'http://127.0.0.1:11434');
+    await assert.rejects(service.setSettings({ ...second, historyMode: 'continue', historyTarget: 'different destination' }), HistoryChoiceRequired);
+    await service.setSettings({ ...second, historyMode: 'continue', historyTarget: target });
+    assert.equal((await service.send('Continue here')).ok, true);
+    assert.match(fetchImpl.calls[1].url, /:11435\/api\/chat/);
+    assert.match(JSON.stringify(fetchImpl.calls[1].body.messages), /Private previous turn/);
+
+    // A settings change made outside the AI settings action cannot transfer history.
+    const original = 'http://127.0.0.1:11434';
+    getStored().aiProviderConfigs = { ollama: { baseUrl: original } };
+    assert.equal((await service.send('Do not forward')).ok, false);
+    assert.equal(fetchImpl.calls.length, 2);
+    const first = { providerConfig: { type: 'ollama', baseUrl: original } };
+    await assert.rejects(service.setSettings(first), (error) => {
+        assert.ok(error instanceof HistoryChoiceRequired);
+        target = error.destination.target;
+        return true;
+    });
+    await service.setSettings({ ...first, historyMode: 'fresh', historyTarget: target });
+    assert.equal((await service.send('Start over')).ok, true);
+    assert.doesNotMatch(JSON.stringify(fetchImpl.calls[2].body.messages), /Private previous turn|Continue here|Do not forward/);
+});
+
+test('switching providers on the same server still requires consent', async () => {
+    const baseUrl = 'http://127.0.0.1:11434';
+    const fetchImpl = fakeFetch([new Response('{"message":{"content":"Ready."},"done":true}\n')]);
+    const { service, getStored } = await makeService({
+        fetchImpl, withKey: false,
+        savedSettings: { aiProvider: 'ollama', aiProviderConfigs: { ollama: { baseUrl } } }
+    });
+    assert.equal((await service.send('Private previous turn')).ok, true);
+    await assert.rejects(service.setSettings({
+        provider: 'openai-compatible', providerConfig: { type: 'openai-compatible', model: 'local', baseUrl }
+    }), HistoryChoiceRequired);
+    assert.equal(getStored().aiProvider, 'ollama');
+    assert.equal(fetchImpl.calls.length, 1);
 });

@@ -6,10 +6,11 @@ export interface ToolCall {
     providerCallId?: string;
 }
 
-export type ChatMessage =
+export type ChatMessage = (
     | { role: 'user'; text: string }
     | { role: 'assistant'; text: string; toolCalls?: ToolCall[]; raw?: Record<string, unknown> }
-    | { role: 'tool'; toolCallId: string; providerCallId?: string; name: string; result: Record<string, unknown> | string };
+    | { role: 'tool'; toolCallId: string; providerCallId?: string; name: string; result: Record<string, unknown> | string }
+) & { carried?: true };
 
 export interface ToolDeclaration {
     name: string;
@@ -149,6 +150,8 @@ export interface AiSettingsUpdate {
     provider?: string;
     confirmMode?: string;
     providerConfig?: AiProviderOptions & { type: string };
+    historyMode?: 'continue' | 'fresh';
+    historyTarget?: string;
 }
 
 export interface AiTestConnectionOptions extends AiProviderOptions {

@@ -1,10 +1,9 @@
-import { promises as fs } from 'fs';
 import { MAX_DELETE_FILES } from './limits.ts';
-import { isForeignUrl, extractUrls } from './provenance.ts';
+import { extractUrls } from './provenance.ts';
 import { TOOL_NAMES } from './tools/names.ts';
 import type { SubtitleTrack } from '../core/tools.ts';
 import type { ChatMessage, ToolCall } from './types.js';
-import type { Tool, ToolArguments, ToolContext } from './tools/common.ts';
+import type { Tool, ToolArguments } from './tools/common.ts';
 
 function asArguments(value: unknown): ToolArguments | undefined {
     return value && typeof value === 'object' ? value as ToolArguments : undefined;
@@ -45,47 +44,15 @@ function recoverFileFromHistory(history: ChatMessage[]): string | undefined {
     const lastUser = history.findLast((m) => m.role === 'user');
     const userText = lastUser?.text || '';
 
-    // 1. Look backwards for recent tool results or tool calls
     for (let i = history.length - 1; i >= 0; i--) {
         const msg = history[i];
-        if (msg.role === 'tool' && msg.result && typeof msg.result !== 'string') {
-            // list_downloads tool returns { ok: true, files: [{ name, is_video, ... }] }
-            if (Array.isArray(msg.result.files) && msg.result.files.length > 0) {
-                const files: unknown[] = msg.result.files;
-                const first = files[0];
-                const firstName = asArguments(first)?.name;
-                if (typeof firstName === 'string' && firstName) {
-                    // Prefer a file name the user mentioned, then the first video file.
-                    const details = files.map(asArguments);
-                    const matched = details.find(
-                        (file) => typeof file?.name === 'string' && userText.toLowerCase().includes(file.name.toLowerCase())
-                    );
-                    if (typeof matched?.name === 'string') return matched.name;
-                    const videoName = details.find((file) => file?.is_video)?.name;
-                    return typeof videoName === 'string' ? videoName : firstName;
-                }
-                // download_video, download_audio, etc. return { ok: true, files: ['name.mp4'] }
-                if (typeof first === 'string' && first.trim()) {
-                    return first.trim();
-                }
-            }
-            if (typeof msg.result.file === 'string' && msg.result.file.trim()) {
-                return msg.result.file.trim();
-            }
-        } else if (msg.role === 'assistant') {
-            const file = lastToolArgument(msg, 'file');
-            if (file) return file.trim();
-        }
-    }
-
-    // 2. Check user messages for an explicit media file name (e.g. "my_video.mp4")
-    if (userText) {
-        const fileMatch = userText.match(
-            /\b([^\s"'<>]+\.(?:mp4|mkv|webm|m4a|mp3|opus|flac|wav|mov|avi))\b/i
-        );
-        if (fileMatch) {
-            return fileMatch[1];
-        }
+        if (msg.role !== 'tool' || typeof msg.result === 'string' || !msg.result.ok) continue;
+        if (typeof msg.result.file === 'string') return msg.result.file;
+        if (!Array.isArray(msg.result.files) || msg.result.files.length === 0) continue;
+        const names = [...new Set(msg.result.files.map((file) => typeof file === 'string' ? file : asArguments(file)?.name)
+            .filter((name): name is string => typeof name === 'string'))];
+        const mentioned = names.filter((name) => userText.includes(name));
+        return mentioned.length === 1 ? mentioned[0] : names.length === 1 ? names[0] : undefined;
     }
 
     return undefined;
@@ -183,7 +150,7 @@ function recoverLangFromHistory(history: ChatMessage[]): string | undefined {
  * Resolve aliases and fill omitted arguments from the conversation and tool context.
  * Every tool still validates the resulting arguments before building a media command.
  */
-export async function normalizeToolArgs(call: ToolCall, tool: Tool, history: ChatMessage[], ctx: ToolContext): Promise<ToolArguments> {
+export async function normalizeToolArgs(call: ToolCall, tool: Tool, history: ChatMessage[]): Promise<ToolArguments> {
     const supplied = asArguments(call.args);
     const args: ToolArguments = { ...supplied };
 
@@ -194,22 +161,15 @@ export async function normalizeToolArgs(call: ToolCall, tool: Tool, history: Cha
             if (typeof alias === 'string' && alias.trim()) {
                 args.url = alias.trim();
             } else {
-                // Find the most recently referenced user-typed URL in history (across turns or earlier tool calls)
+                // Stop at the most recent user message containing a URL, even if it is ambiguous.
                 for (let i = history.length - 1; i >= 0; i--) {
                     const msg = history[i];
-                    if (msg.role === 'user') {
-                        const urls = [...extractUrls(msg.text)];
-                        if (urls.length === 1) {
-                            args.url = urls[0];
-                            break;
-                        }
-                    } else if (msg.role === 'assistant') {
-                        const previousUrl = lastToolArgument(msg, 'url');
-                        if (previousUrl && !isForeignUrl(history, previousUrl)) {
-                            args.url = previousUrl.trim();
-                            break;
-                        }
-                    }
+                    if (msg.role !== 'user') continue;
+                    const urls = [...extractUrls(msg.text)];
+                    const trimmed = urls.filter((value) => !urls.some((other) =>
+                        other !== value && value.replace(/[.,;:!?)\]}]+$/, '') === other));
+                    if (trimmed.length === 1) args.url = trimmed[0];
+                    if (urls.length) break;
                 }
             }
             if (supplied && args.url) {
@@ -267,7 +227,7 @@ export async function normalizeToolArgs(call: ToolCall, tool: Tool, history: Cha
         if (!Array.isArray(args.files) || args.files.length === 0) {
             const lastUser = history.findLast((m) => m.role === 'user');
             const userText = lastUser?.text || '';
-            const isAll = /\b(all|everything|all files|clean up)\b/i.test(userText) || args.all === true;
+            const isAll = /\b(all|everything|all files|clean up)\b/i.test(userText);
 
             // 1. Check recent list_downloads result in history
             let filesFromHistory: string[] = [];
@@ -290,38 +250,12 @@ export async function normalizeToolArgs(call: ToolCall, tool: Tool, history: Cha
                     break;
                 }
             }
-            const isTemp =
-                /\b(?:temp|temporary|intermediate)\b/i.test(userText) ||
-                (/^(?:yes|yep|sure|ok|proceed|go ahead|please|delete them)\b/i.test(userText) && tempFilesFromHistory.length > 0);
+            const isTemp = /\b(?:delete|remove|clean up|yes)\b.*\b(?:temp|temporary|intermediate)\b/i.test(userText);
 
             if (isTemp && tempFilesFromHistory.length > 0) {
                 args.files = tempFilesFromHistory;
-            } else if (isAll) {
-                if (filesFromHistory.length > 0) {
-                    args.files = filesFromHistory.slice(0, MAX_DELETE_FILES);
-                } else if (ctx?.downloadFolder) {
-                    try {
-                        const entries = await fs.readdir(ctx.downloadFolder, { withFileTypes: true });
-                        const diskFiles = entries.filter((e) => e.isFile() && !e.name.startsWith('.')).map((e) => e.name);
-                        args.files = diskFiles.slice(0, MAX_DELETE_FILES);
-                    } catch { /* ignore read error */ }
-                }
-            } else {
-                // Not asking for all: see if user referred to a specific file or if history has a single file
-                const recovered = recoverFileFromHistory(history);
-                if (recovered) {
-                    args.files = [recovered];
-                } else if (filesFromHistory.length === 1) {
-                    args.files = [filesFromHistory[0]];
-                } else if (ctx?.downloadFolder) {
-                    try {
-                        const entries = await fs.readdir(ctx.downloadFolder, { withFileTypes: true });
-                        const diskFiles = entries.filter((e) => e.isFile() && !e.name.startsWith('.')).map((e) => e.name);
-                        if (diskFiles.length === 1) {
-                            args.files = [diskFiles[0]];
-                        }
-                    } catch { /* ignore read error */ }
-                }
+            } else if (isAll && filesFromHistory.length > 0) {
+                args.files = filesFromHistory.slice(0, MAX_DELETE_FILES);
             }
 
             if (supplied && Array.isArray(args.files)) {
@@ -417,15 +351,20 @@ export async function normalizeToolArgs(call: ToolCall, tool: Tool, history: Cha
 
     if (call.name === TOOL_NAMES.downloadVideo || (call.name === TOOL_NAMES.downloadSection && args.media_type === 'video')) {
         const userText = (history.findLast(m => m.role === 'user')?.text || '').replace(/https?:\/\/\S+/gi, ' ');
-        const request = userText.match(/\b(?:(up to|at most|no higher than|no more than|max(?:imum)?|under)\s+)?(\d{3,5}\s*[x\u00D7]\s*\d{3,4}p?|\d{3,4}p|[248]k|qhd|uhd)\b(\s+or (?:lower|less|below)\b)?/i);
+        const requests = [...userText.matchAll(/\b(?:(up to|at most|no higher than|no more than|max(?:imum)?|under)\s+)?(\d{3,5}\s*[x\u00D7]\s*\d{3,4}p?|\d{3,4}p|[248]k|qhd|uhd)\b(\s+or (?:lower|less|below)\b)?/gi)];
+        const request = requests.length === 1 ? requests[0] : undefined;
         const requestedHeight = request && parseVideoHeight(request[2]);
         if (requestedHeight) {
             const capped = request[1] || request[3];
             args.height = capped ? undefined : requestedHeight;
             args.max_height = capped ? requestedHeight : undefined;
-            // A model-supplied format selector could bypass the user's height constraint.
-            delete args.format_code;
-            if (supplied) delete supplied.format_code;
+            const exactFormat = userText.match(/\bformats?\s+(?:(?:codes?|ids?)\s+)?([0-9a-z_-]+(?:\+[0-9a-z_-]+)?)/i)?.[1];
+            if (call.name === TOOL_NAMES.downloadVideo && exactFormat && /\d/.test(exactFormat) && !/^(?:\d{3,4}p|[248]k)$/i.test(exactFormat)) {
+                args.format_code = exactFormat;
+            } else {
+                delete args.format_code;
+                if (supplied) delete supplied.format_code;
+            }
         } else if (args.height == null && args.max_height == null) {
             const alias = args.resolution ?? args.res ?? args.quality;
             if (typeof alias === 'string' || typeof alias === 'number') args.height = parseVideoHeight(String(alias));
@@ -509,5 +448,19 @@ export async function normalizeToolArgs(call: ToolCall, tool: Tool, history: Cha
         }
     }
 
+    const aliases: Record<string, string[]> = {
+        url: ['link', 'video_url', 'video', 'uri', 'target_url', 'webpage_url'],
+        file: ['filename', 'file_name', 'filePath', 'filepath', 'file_path', 'name', 'video', 'video_file', 'media', 'path', 'target'],
+        files: ['file', 'filename', 'name', 'all'],
+        lang: ['language', 'subtitle', 'subtitles', 'subtitle_lang', 'sub_lang', 'subtitleLang', 'subLanguage', 'lang_code', 'language_code', 'code'],
+        height: ['resolution', 'res', 'quality', 'maxHeight'],
+        position: ['subtitle_position', 'subtitlePosition', 'placement', 'align', 'alignment'],
+        codec: ['video_codec', 'videoCodec', 'vcodec']
+    };
+    for (const [property, keys] of Object.entries(aliases)) {
+        if (Object.hasOwn(tool.parameters.properties, property)) {
+            for (const key of keys) delete args[key];
+        }
+    }
     return args;
 }

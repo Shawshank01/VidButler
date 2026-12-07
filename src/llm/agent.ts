@@ -11,6 +11,7 @@ import { isForeignUrl } from './provenance.ts';
 import { PROVIDER_TYPES } from './providers/index.ts';
 import { writeTranscriptNotes } from './transcript-summary.ts';
 import { normalizeToolArgs } from './agent-tool-args.ts';
+import { providerHistory } from './conversation.ts';
 import type { AgentEvent, ChatMessage, ChatProvider, ConfirmationRequest, RetryInfo, ToolCall } from './types.js';
 import type { ToolContext } from './tool-registry.ts';
 import type { ToolResult } from './tools/common.ts';
@@ -154,7 +155,7 @@ export async function runAgent({
         try {
             reply = await provider.chat({
                 system,
-                messages: history,
+                messages: providerHistory(history),
                 tools,
                 signal,
                 onTextDelta: (text) => {
@@ -221,12 +222,15 @@ export async function runAgent({
             const resultLimit = call.name === TOOL_NAMES.getVideoTranscript && result.ok
                 ? MAX_TRANSCRIPT_RESULT_CHARS
                 : MAX_TOOL_RESULT_CHARS;
+            const modelResult = call.name === TOOL_NAMES.listFormats && result.ok
+                ? { ...result, output: undefined }
+                : result;
             history.push({
                 role: 'tool',
                 toolCallId: call.id,
                 providerCallId: call.providerCallId,
                 name: call.name,
-                result: shapeResult(result, maxResultChars ?? resultLimit)
+                result: shapeResult(modelResult, maxResultChars ?? resultLimit)
             });
         }
         if (signal?.aborted) return finishAborted();
@@ -268,7 +272,13 @@ async function executeToolCall(
         return { ok: false, error: `Unknown tool "${call.name}".` };
     }
 
-    const args = await normalizeToolArgs(call, tool, history, ctx);
+    const raw = call.args && typeof call.args === 'object' && !Array.isArray(call.args) ? call.args as Record<string, unknown> : {};
+    const explicitFiles = Array.isArray(raw.files) ? raw.files.some((file) => typeof file === 'string' && !/^(?:all|\*)$/i.test(file))
+        : [raw.files, raw.file, raw.filename, raw.name].some((file) => typeof file === 'string' && file.trim() && !/^(?:all|\*)$/i.test(file.trim()));
+    const args = await normalizeToolArgs(call, tool, history);
+    if (Object.keys(args).some((key) => !Object.hasOwn(tool.parameters.properties, key))) {
+        return { ok: false, error: 'Invalid arguments: unexpected tool parameter.' };
+    }
 
     if (call.name === TOOL_NAMES.deleteFiles && (!Array.isArray(args.files) || args.files.length === 0)) {
         if (ctx?.downloadFolder) {
@@ -294,7 +304,7 @@ async function executeToolCall(
     const { risk, reason } = assessRisk(tool, args, history, translateUi);
     const description = safeDescribe(tool, args, translateUi);
 
-    if (needsConfirmation(confirmMode, risk)) {
+    if (needsConfirmation(confirmMode, risk) || call.name === TOOL_NAMES.deleteFiles && !explicitFiles) {
         const approved = await askConfirmation(confirm, {
             id: call.id, name: tool.name, args, description, risk, reason
         });
@@ -324,6 +334,13 @@ async function executeToolCall(
     const macCookieAccess = macCookieAccessFailure(tool.name, result, ctx?.browser);
     if (macCookieAccess) {
         result = { ok: false, error: MESSAGES.browserCookiesUnreadable(macCookieAccess.browser), macCookieAccess };
+    } else if (!result.ok && typeof result.output === 'string' && result.output) {
+        const diagnostics = result.output.toLowerCase();
+        const known = ['requested format is not available', 'video unavailable', 'unsupported url', 'no space left on device', 'permission denied', 'invalid data found when processing input', 'connection refused', 'timed out'];
+        const status = /http (?:error |status(?: code)? )?([1-5][0-9]{2})\b/i.exec(result.output);
+        const detail = status ? `HTTP ${status[1]}` : known.find((message) => diagnostics.includes(message));
+        const generic = /^process exited with code\b/i.test(result.error);
+        result = { ...result, output: undefined, error: generic && detail ? detail : result.error };
     }
     onEvent({
         type: 'tool_result',

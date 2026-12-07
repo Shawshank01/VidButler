@@ -1,10 +1,10 @@
 // Helpers shared by the tool definitions.
 import { promises as fs } from 'fs';
-import { basename, join } from 'path';
+import { basename, dirname, join, resolve } from 'path';
 import { runYtDlp, listSubtitles, parseSidecarReport, SIDECAR_REPORT_TEMPLATE } from '../../core/tools.ts';
+import { destinationConflict, publishFiles } from '../../core/publish-files.ts';
 import { ValidationError } from '../validate.ts';
 import { requireFolder } from '../context.ts';
-import { getScratchDirectory } from '../../core/local-data.ts';
 
 import uiCatalog from '../../i18n/catalog.cts';
 import type { UiTranslator } from '../../types/ui-language.d.ts';
@@ -120,51 +120,50 @@ export function outcome<Extra extends Record<string, unknown>>(res: MediaOperati
 /** Run a yt-dlp download and capture the final file paths via a temporary manifest file. */
 export async function runDownload(specificArgs: string[], url: string, ctx: ToolContext, { playlist = false, sidecarOnly = false } = {}) {
     const folder = requireFolder(ctx);
-    const manifestFile = join(
-        getScratchDirectory(),
-        `ytdl-ai-${Date.now()}-${Math.random().toString(36).slice(2, 7)}.txt`
-    );
-
-    const res = await runYtDlpIn(ctx, [
-        ...commonArgs(ctx),
-        ...(playlist ? [] : ['--no-playlist']),
-        ...specificArgs,
-        '--print-to-file',
-        sidecarOnly ? SIDECAR_REPORT_TEMPLATE : 'after_move:filepath',
-        manifestFile,
-        '-P', folder,
-        url
-    ]);
-
-    let files: string[] = [];
-    try {
-        const content = await fs.readFile(manifestFile, 'utf8');
-        if (sidecarOnly) {
-            files = parseSidecarReport(content);
-        } else {
-            files = content.split(/[\r\n]+/).map((line) => line.trim()).filter(Boolean);
+    return withDownloadStage(folder, async (stage) => {
+        const report = join(stage, '.reported-files');
+        ctx.signal?.throwIfAborted();
+        const res = await runYtDlpIn(ctx, [
+            ...commonArgs(ctx), '--ignore-config', ...(playlist ? ['--yes-playlist'] : ['--no-playlist']),
+            ...specificArgs, '--print-to-file', sidecarOnly ? SIDECAR_REPORT_TEMPLATE : 'after_move:filepath', report,
+            '-P', stage, '--', url
+        ]);
+        const status = { saved_to_folder: folder, files: [] as string[], existing_files: [] as string[], output: lastLines(res.output) };
+        if (!res.success) return outcome(res, status);
+        try {
+            const content = await fs.readFile(report, 'utf8').catch((err) => {
+                if (err?.code === 'ENOENT') return '';
+                throw err;
+            });
+            const paths = sidecarOnly ? parseSidecarReport(content) : content.split(/[\r\n]+/).map((line) => line.trim()).filter(Boolean);
+            if (paths.some((path) => typeof path !== 'string' || dirname(resolve(stage, path)) !== stage || basename(path) === '.reported-files')) {
+                throw new Error('Unexpected download output.');
+            }
+            // Sidecar and clip callers give their own message for a successful process with no output.
+            if (!paths.length && !sidecarOnly && !specificArgs.includes('--download-sections')) {
+                return { ...status, ok: false as const, error: 'No file was saved.' };
+            }
+            return outcome(res, { ...status, ...await publishFiles(stage, folder, paths.map((path) => basename(path)), ctx.signal) });
+        } catch (error) {
+            if (ctx.signal?.aborted) throw error;
+            const message = error instanceof Error ? error.message : '';
+            const errorText = [destinationConflict, 'Unexpected download output.', 'No file was saved.'].includes(message) ? message : 'Could not save the download.';
+            return { ...status, ok: false as const, error: errorText };
         }
-    } catch { /* yt-dlp may exit without writing a report */ }
-    try { await fs.unlink(manifestFile); } catch { /* ignore */ }
-
-    if (!sidecarOnly && files.length === 0 && res.output) {
-        const alreadyMatch = res.output.match(/\[download\]\s+["']?(.+?)["']?\s+has already been downloaded/i);
-        if (alreadyMatch) {
-            files = [alreadyMatch[1].trim()];
-        }
-    }
-
-    return outcome(res, {
-        saved_to_folder: folder,
-        files: files.map((p) => basename(p)),
-        output: lastLines(res.output)
     });
+}
+
+export async function withDownloadStage<T>(folder: string, run: (stage: string) => Promise<T>): Promise<T> {
+    const stage = await fs.mkdtemp(join(resolve(folder), '.vidbutler-'));
+    try { return await run(stage); }
+    finally { await fs.rm(stage, { recursive: true, force: true }).catch(() => { }); }
 }
 
 /** Result of an ffmpeg-based operation (hardsub, re-encode). */
 export function mediaOutcome(res: ConversionResult) {
     return outcome(res, {
         message: res.message,
+        ...(res.file ? { files: [res.file] } : {}),
         // The classic UI asks the user before deleting these; the agent must do the same
         // (via the confirmed delete_files tool) instead of deleting automatically.
         temporary_files: (res.tmpFiles || []).map((p) => basename(p))

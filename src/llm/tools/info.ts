@@ -27,8 +27,21 @@ export const infoTools = [
         describe: (a, t) => t('toolFormats', { url: a.url || t('toolVideoLabel') }),
         async run(args, ctx) {
             const url = validateUrl(args.url);
-            const res = await runYtDlpIn(ctx, [...commonArgs(ctx), '--no-playlist', '-F', url]);
-            return outcome(res, { output: res.output });
+            const res = await runYtDlpIn({ ...ctx, onProgress: undefined }, [...commonArgs(ctx), '--ignore-config', '--no-playlist', '--playlist-items', '1', '-F', '-J', '--color', 'never', '--', url]);
+            if (!res.success) return outcome(res, { output: res.output });
+            const lines = res.output.split(/\r?\n/);
+            const metadata = lines.findLast((line) => line.startsWith('{'));
+            const start = lines.findIndex((line) => /^ID\s+EXT\s+/.test(line));
+            const output = start >= 0 ? lines.slice(start, lines.indexOf(metadata ?? '', start) < 0 ? undefined : lines.indexOf(metadata ?? '', start)).join('\n').trim() : '';
+            try {
+                const info = JSON.parse(metadata ?? '{}');
+                if (!Array.isArray(info.formats)) return { ok: false, error: 'yt-dlp did not return format metadata.' };
+                const formats = info.formats.map(({ format_id, ext, height, width, vcodec, acodec }: Record<string, unknown>) =>
+                    ({ format_id, ext, height, width, vcodec, acodec }));
+                return outcome(res, { formats, output });
+            } catch {
+                return { ok: false, error: 'yt-dlp did not return valid format metadata.' };
+            }
         }
     }),
     defineTool({

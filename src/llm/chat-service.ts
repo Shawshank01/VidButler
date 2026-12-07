@@ -8,7 +8,7 @@
 //   agent.ts          the model/tool loop
 import { runAgent } from './agent.ts';
 import { createEventHandler } from './agent-events.ts';
-import { AiSettings } from './ai-settings.ts';
+import { AiSettings, chatDestination } from './ai-settings.ts';
 import { ConfirmationBroker } from './confirmations.ts';
 import { Conversation, trimHistory } from './conversation.ts';
 import { AiContextError, isDirectory, validateContext } from './context.ts';
@@ -41,6 +41,15 @@ export { AiSettingsError, trimHistory };
 
 const failure = (kind: string, message: string) => ({ ok: false as const, error: { kind, message } });
 
+export class HistoryChoiceRequired extends AiSettingsError {
+    declare destination: ReturnType<typeof chatDestination>;
+
+    constructor(destination: ReturnType<typeof chatDestination>) {
+        super('Open AI Settings and choose whether to continue this chat on the new provider or start fresh.');
+        this.destination = destination;
+    }
+}
+
 function errorMessage(error: unknown) {
     return error && typeof error === 'object' && 'message' in error ? error.message : undefined;
 }
@@ -54,6 +63,9 @@ export class ChatService {
     declare conversation: Conversation;
     declare confirmations: ConfirmationBroker;
     declare running: { controller: AbortController } | null;
+    declare conversationProvider: string | undefined;
+    declare conversationTarget: string | undefined;
+    declare settingsWrite: Promise<unknown>;
 
     constructor({ settings, keyStore, emit, fetchImpl, isDirectory: isDir, log, confirmationTimeoutMs, getUiTranslator }: ChatServiceDeps) {
         this.log = log || (() => { });
@@ -65,6 +77,7 @@ export class ChatService {
         this.conversation = new Conversation();
         this.confirmations = new ConfirmationBroker({ timeoutMs: confirmationTimeoutMs });
         this.running = null; // { controller } while a request is in progress
+        this.settingsWrite = Promise.resolve();
     }
 
     // ---------- settings (see ai-settings.ts) ----------
@@ -74,7 +87,31 @@ export class ChatService {
     }
 
     setSettings(update: AiSettingsUpdate) {
-        return this.aiSettings.set(update);
+        const save = this.settingsWrite.then(async () => {
+            const mode = update.historyMode;
+            if (mode !== undefined && mode !== 'continue' && mode !== 'fresh') throw new AiSettingsError('Invalid chat history choice.');
+            let acceptedTarget: string | undefined;
+            const settings = await this.aiSettings.set(update, (current, next) => {
+                const hasHistory = this.conversation.length > 0;
+                const switching = hasHistory && this.conversationTarget !== next.target;
+                if (this.running && (mode || current.target !== next.target || switching)) {
+                    throw new AiSettingsError(MESSAGES.assistantBusy);
+                }
+                if (mode ? update.historyTarget !== next.target : switching) {
+                    throw new HistoryChoiceRequired(next);
+                }
+                if (mode) acceptedTarget = next.target;
+            });
+            if (acceptedTarget) {
+                if (mode === 'fresh') this.conversation.reset();
+                else this.conversation.restartSession();
+                this.conversationTarget = acceptedTarget;
+                this.conversationProvider = undefined;
+            }
+            return settings;
+        });
+        this.settingsWrite = save.catch(() => { });
+        return save;
     }
 
     setApiKey(type: string, apiKey: string) {
@@ -121,12 +158,25 @@ export class ChatService {
         this.running = { controller };
 
         let secrets: string[] = [];
+        let turnStarted = false;
 
         try {
             const ctx = await validateContext(context, this.isDirectory);
+            await this.settingsWrite;
             const saved = await this.getSettings();
+            const config = saved.providers[saved.provider];
+            const destination = chatDestination(saved.provider, config?.baseUrl);
+            if (this.conversation.length > 0 && this.conversationTarget !== destination.target) throw new HistoryChoiceRequired(destination);
+            const identity = JSON.stringify([destination.target, config?.model, config?.thinkingLevel, config?.reasoningEffort]);
             secrets = await this.aiSettings.secrets();
-            const provider = await this.aiSettings.buildProvider();
+            // Use the same settings snapshot for routing and history ownership.
+            const provider = await this.aiSettings.buildProvider({
+                type: saved.provider,
+                model: config?.model,
+                ...(config?.editableBaseUrl ? { baseUrl: config.baseUrl } : {}),
+                ...(config?.thinkingLevel ? { thinkingLevel: config.thinkingLevel } : {}),
+                ...(config?.reasoningEffort ? { reasoningEffort: config.reasoningEffort } : {})
+            });
             this.log(`request started: provider=${provider.id} model=${provider.model} history=${this.conversation.length}`);
 
             const system = buildSystemPrompt({
@@ -135,7 +185,11 @@ export class ChatService {
                 proxyEnabled: Boolean(ctx.proxy)
             });
 
+            if (this.conversationProvider !== identity) this.conversation.restartSession();
+            this.conversationProvider = identity;
+            this.conversationTarget = destination.target;
             this.conversation.startTurn();
+            turnStarted = true;
 
             const result = await runAgent({
                 provider,
@@ -156,7 +210,7 @@ export class ChatService {
             const kind = err instanceof ProviderError ? err.kind : err instanceof AiSettingsError ? 'settings' : 'unexpected';
             const messageText = redactSecrets(errorMessage(err) || 'Unexpected error.', secrets);
             this.log(`request failed: kind=${kind} message=${messageText}`);
-            this.conversation.failTurn(MESSAGES.requestFailed(messageText));
+            if (turnStarted) this.conversation.failTurn(MESSAGES.requestFailed(messageText));
             if (err instanceof AiContextError) {
                 return { ok: false, error: { kind, message: messageText, contextField: err.field } };
             }

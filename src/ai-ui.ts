@@ -114,7 +114,9 @@
         testResult: $('aiTestResult'),
         testBtn: $<HTMLButtonElement>('aiTestBtn'),
         settingsCancelBtn: $('aiSettingsCancelBtn'),
-        settingsSaveBtn: $('aiSettingsSaveBtn'),
+        settingsSaveBtn: $<HTMLButtonElement>('aiSettingsSaveBtn'),
+        historySwitch: $<HTMLDialogElement>('aiHistorySwitch'),
+        historySwitchMessage: $('aiHistorySwitchMessage'),
         confirmModal: $('aiConfirmModal'),
         confirmDesc: $('aiConfirmDescription'),
         confirmRisk: $('aiConfirmRisk'),
@@ -522,12 +524,14 @@
     async function newChat() {
         if (busy) return;
         const ok = await api.reset();
-        if (ok) {
-            steps.clear();
-            streamingBubble = null;
-            streamingText = '';
-            renderEmptyHint();
-        }
+        if (ok) clearChat();
+    }
+
+    function clearChat() {
+        steps.clear();
+        streamingBubble = null;
+        streamingText = '';
+        renderEmptyHint();
     }
 
     function summarizeResult(name: string, result: Record<string, unknown>) {
@@ -811,9 +815,7 @@
         }
     }
 
-    async function saveKey() {
-        const id = els.providerSelect.value;
-        const value = els.keyInput.value.trim();
+    async function saveKey(id = els.providerSelect.value, value = els.keyInput.value.trim()) {
         if (!value) {
             els.testResult.className = 'ai-test-result fail';
             els.testResult.textContent = t('pasteKey');
@@ -843,7 +845,20 @@
         }
     }
 
+    function chooseChatHistory(destination: string) {
+        els.historySwitchMessage.textContent = t('switchAiHistoryDisclosure', { destination });
+        els.historySwitch.returnValue = 'cancel';
+        return new Promise<'continue' | 'fresh' | undefined>((resolve) => {
+            els.historySwitch.addEventListener('close', () => {
+                const choice = els.historySwitch.returnValue;
+                resolve(choice === 'continue' || choice === 'fresh' ? choice : undefined);
+            }, { once: true });
+            els.historySwitch.showModal();
+        });
+    }
+
     async function saveSettings() {
+        if (els.settingsSaveBtn.disabled) return;
         const id = els.providerSelect.value;
         const info = settings?.providers[id];
         if (!info) return;
@@ -855,28 +870,43 @@
             return;
         }
 
-        // A key that was typed but not saved yet is saved together with the settings.
-        if (els.keyInput.value.trim() && !(await saveKey())) return;
-
+        const typedKey = els.keyInput.value.trim();
         const providerConfig: ProviderConfig = { type: id, model };
         if (info.editableBaseUrl) providerConfig.baseUrl = els.baseUrlInput.value.trim();
         if (info.supportsThinkingLevel) providerConfig.thinkingLevel = els.thinkingSelect.value as ProviderConfig['thinkingLevel'];
         if (info.supportsReasoningEffort) providerConfig.reasoningEffort = els.thinkingSelect.value as ProviderConfig['reasoningEffort'];
 
-        const res = await api.setSettings({
+        const update = {
             provider: id,
             confirmMode: els.confirmSelect.value,
             providerConfig
-        });
-        if (!res.ok) {
-            els.testResult.className = 'ai-test-result fail';
-            els.testResult.textContent = [t('saveSettingsFailed'), res.error].filter(Boolean).join(' ');
-            return;
+        };
+        els.settingsSaveBtn.disabled = true;
+        try {
+            let res = await api.setSettings(update);
+            let historyMode: 'continue' | 'fresh' | undefined;
+            while (!res.ok && res.historyTarget) {
+                const label = providerLabel(id, info.label);
+                const destination = res.historyServer ? `${label} (${res.historyServer})` : label;
+                historyMode = await chooseChatHistory(destination);
+                if (!historyMode) return;
+                res = await api.setSettings({ ...update, historyMode, historyTarget: res.historyTarget });
+            }
+            if (!res.ok) {
+                els.testResult.className = 'ai-test-result fail';
+                els.testResult.textContent = [t('saveSettingsFailed'), res.error].filter(Boolean).join(' ');
+                return;
+            }
+            settings = res.settings;
+            if (historyMode === 'fresh') clearChat();
+            refreshModelHint();
+            refreshBanner();
+            if (typedKey && !(await saveKey(id, typedKey))) return;
+            closeSettings();
+            refreshBanner();
+        } finally {
+            els.settingsSaveBtn.disabled = false;
         }
-        settings = res.settings;
-        refreshModelHint();
-        closeSettings();
-        refreshBanner();
     }
 
     function trapFocus(event: KeyboardEvent, container: HTMLElement) {
@@ -916,7 +946,7 @@
 
     els.providerSelect.addEventListener('change', renderProviderFields);
     els.testBtn.addEventListener('click', testConnection);
-    els.keySaveBtn.addEventListener('click', saveKey);
+    els.keySaveBtn.addEventListener('click', () => saveKey());
     els.keyRemoveBtn.addEventListener('click', removeKey);
     els.settingsSaveBtn.addEventListener('click', saveSettings);
     els.settingsCancelBtn.addEventListener('click', closeSettings);
@@ -933,6 +963,7 @@
     els.confirmDeny.addEventListener('click', () => answerConfirm(false));
 
     document.addEventListener('keydown', (e) => {
+        if (els.historySwitch.open) return;
         if (els.confirmModal.style.display !== 'none') {
             if (e.key === 'Escape') answerConfirm(false);
             else trapFocus(e, els.confirmModal);

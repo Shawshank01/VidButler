@@ -1,5 +1,6 @@
 // AI settings: reading/validating/saving them, API key slots, and turning the saved settings into a
 // provider. Electron-free; storage is injected.
+import { createHash } from 'crypto';
 import { createProvider, PROVIDER_TYPES } from './providers/index.ts';
 import {
     AiSettingsError,
@@ -26,6 +27,21 @@ function savedProviderConfigs(value: unknown): Record<string, Record<string, unk
     return value && typeof value === 'object'
         ? value as Record<string, Record<string, unknown>>
         : {};
+}
+
+export function chatDestination(provider: string, baseUrl = '') {
+    const url = baseUrl ? new URL(baseUrl) : undefined;
+    const server = url ? url.origin + url.pathname.replace(/\/+$/, '') : '';
+    const target = createHash('sha256').update(JSON.stringify([provider, url?.href.replace(/\/+$/, '')])).digest('hex');
+    return { target, server };
+}
+
+function savedDestination(saved: Record<string, unknown>) {
+    const provider = normalizeProviderType(saved.aiProvider);
+    const capabilities = PROVIDER_TYPES[provider];
+    const configured = savedProviderConfigs(saved.aiProviderConfigs)[provider]?.baseUrl;
+    const base = (capabilities.editableBaseUrl && typeof configured === 'string' && configured) || capabilities.defaultBaseUrl;
+    return chatDestination(provider, base);
 }
 
 export class AiSettings {
@@ -76,7 +92,8 @@ export class AiSettings {
     /**
      * Update non-secret AI settings.
      */
-    async set(update: AiSettingsUpdate = {}) {
+    async set(update: AiSettingsUpdate = {}, beforeSave?: (current: ReturnType<typeof chatDestination>, next: ReturnType<typeof chatDestination>) => void) {
+        const current = await this.store.read();
         const toSave: Record<string, unknown> = {};
 
         if (update.mode !== undefined) {
@@ -94,12 +111,12 @@ export class AiSettings {
         if (update.providerConfig !== undefined) {
             const { type, ...rest } = update.providerConfig || { type: '' };
             assertKnownProvider(type);
-            const current = await this.store.read();
             const configs = { ...savedProviderConfigs(current.aiProviderConfigs) };
             configs[type] = { ...(configs[type] || {}), ...sanitizeProviderConfig(type, rest) };
             toSave.aiProviderConfigs = configs;
         }
 
+        beforeSave?.(savedDestination(current), savedDestination({ ...current, ...toSave }));
         if (Object.keys(toSave).length > 0) await this.store.merge(toSave);
         return this.get();
     }

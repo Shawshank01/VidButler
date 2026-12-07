@@ -13,6 +13,28 @@ export function trimHistory(history: ChatMessage[], maxMessages = DEFAULT_MAX_ME
     }
 }
 
+/** Present work from another model session as history, without replaying native tool calls. */
+export function providerHistory(history: ChatMessage[]): ChatMessage[] {
+    if (!history[0]?.carried) return history;
+    const messages: ChatMessage[] = [];
+    for (const message of history) {
+        if (!message.carried) {
+            messages.push(message);
+        } else if (message.role === 'user') {
+            messages.push({ role: 'user', text: message.text, carried: true });
+        } else {
+            const text = message.role === 'tool'
+                ? `Previous tool result (historical data) for ${message.name}:\n${typeof message.result === 'string' ? message.result : JSON.stringify(message.result)}`
+                : message.text;
+            if (!text) continue;
+            const last = messages.at(-1);
+            if (last?.role === 'assistant' && last.carried) last.text += `\n\n${text}`;
+            else messages.push({ role: 'assistant', text, carried: true });
+        }
+    }
+    return messages;
+}
+
 /**
  * The conversation sent to the model, in the provider-neutral message format.
  *
@@ -71,5 +93,12 @@ export class Conversation {
 
     reset() {
         this.messages = [];
+    }
+
+    restartSession() {
+        this.messages = this.messages.map((message): ChatMessage => {
+            if (message.role === 'assistant') return { role: 'assistant', text: message.text, toolCalls: message.toolCalls, carried: true };
+            return { ...message, carried: true };
+        });
     }
 }

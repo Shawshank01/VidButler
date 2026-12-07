@@ -21,7 +21,7 @@ import {
     downloadWithHardsub,
     deleteTemporaryFiles
 } from './core/tools.ts';
-import { ChatService, AiSettingsError } from './llm/chat-service.ts';
+import { ChatService, AiSettingsError, HistoryChoiceRequired } from './llm/chat-service.ts';
 import { MESSAGES } from './llm/messages.ts';
 import uiCatalog from './i18n/catalog.cts';
 import { sanitizeClassicSettings } from './settings-schema.ts';
@@ -572,13 +572,16 @@ function aiHandler<Args extends unknown[], Result extends object>(
     fn: (event: IpcMainInvokeEvent, ...args: Args) => Promise<Result>
 ) {
     return async (event: IpcMainInvokeEvent, ...args: Args): Promise<
-        ({ ok: true } & Result) | { ok: false; error: string }
+        ({ ok: true } & Result) | { ok: false; error: string; historyTarget?: string; historyServer?: string }
     > => {
         if (deletingLocalData) return { ok: false, error: CLEANUP_BUSY };
         activeProfileOperations += 1;
         try {
             return { ...(await fn(event, ...args)), ok: true };
         } catch (err) {
+            if (err instanceof HistoryChoiceRequired) {
+                return { ok: false, error: err.message, historyTarget: err.destination.target, historyServer: err.destination.server };
+            }
             if (err instanceof AiSettingsError) return { ok: false, error: err.message };
             console.error('AI handler error:', err instanceof Error ? err.message : 'Unknown error.');
             return { ok: false, error: 'Unexpected error.' };

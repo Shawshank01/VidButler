@@ -4,6 +4,7 @@
 // instead of an Electron IPC event. This lets the classic UI (via IPC handlers in main.ts)
 // and any future caller (e.g. an LLM agent) share exactly the same implementation.
 import { getScratchDirectory, spawnYtDlp } from './local-data.ts';
+import { destinationConflict, isSameFile, publishFiles } from './publish-files.ts';
 import { basename, extname, join, parse } from 'path';
 import { promises as fs } from 'fs';
 import { checkFfmpegSubtitlesSupport, findExecutable } from '../dependencies.ts';
@@ -35,6 +36,7 @@ export type ConversionResult = MediaOperationResult & {
     message: string;
     tmpFiles: string[];
     existingFiles?: string[];
+    file?: string;
 };
 
 type AudioExtractionResult =
@@ -78,6 +80,7 @@ interface HardsubOptions {
     subtitleType: string;
     codec: string;
     subtitlePosition?: string;
+    isolatedDownload?: boolean;
 }
 
 const noop = () => { };
@@ -413,7 +416,7 @@ export async function reEncodeToMp4(
     downloadFolder: string,
     videoId: string,
     onProgress: Progress = noop,
-    options: { preExisting?: ReadonlySet<string> } = {}
+    options: { preExisting?: ReadonlySet<string>; protectExisting?: boolean; signal?: AbortSignal } = {}
 ): Promise<ConversionResult> {
     logger.info('Re-encoding video in folder:', downloadFolder, 'for video ID:', videoId);
 
@@ -430,6 +433,7 @@ export async function reEncodeToMp4(
         };
     }
 
+    let stage: string | undefined;
     try {
         const media = await findVideoToReEncode(downloadFolder, videoId);
         if (!media) {
@@ -443,7 +447,13 @@ export async function reEncodeToMp4(
         }
 
         const { file, filePath, filename, thumbnailPath } = media;
-        const outputPath = join(downloadFolder, `${filename}_reencoded.mp4`);
+        if (options.protectExisting && file !== videoId) throw new Error('Specify the exact video filename from List Downloads.');
+        const source = options.protectExisting ? await fs.lstat(filePath) : undefined;
+        if (source && !source.isFile()) throw new Error('Expected a regular video file.');
+        if (options.protectExisting) stage = await fs.mkdtemp(join(downloadFolder, '.vidbutler-'));
+        const replaceSource = Boolean(source && extname(file).toLowerCase() === '.mp4');
+        const finalPath = replaceSource ? filePath : join(downloadFolder, `${filename}.mp4`);
+        const outputPath = stage ? join(stage, basename(finalPath)) : join(downloadFolder, `${filename}_reencoded.mp4`);
 
         logger.info(`Re-encoding file: ${file}`);
         onProgress(`Re-encoding ${file}...`);
@@ -469,8 +479,17 @@ export async function reEncodeToMp4(
         }
 
         if (result.success) {
-            const finalPath = join(downloadFolder, `${filename}.mp4`);
-            await fs.rename(outputPath, finalPath);
+            if (stage && !replaceSource) {
+                await publishFiles(stage, downloadFolder, [basename(finalPath)], options.signal);
+            } else {
+                if (source) {
+                    const encoded = await fs.lstat(outputPath);
+                    if (!encoded.isFile() || !encoded.size) throw new Error('No file was saved.');
+                    if (!isSameFile(source, await fs.lstat(filePath))) throw new Error(destinationConflict);
+                    options.signal?.throwIfAborted();
+                }
+                await fs.rename(outputPath, finalPath);
+            }
             logger.info(`Successfully re-encoded: ${file} to ${finalPath}`);
 
             const tmpFiles: string[] = [];
@@ -478,7 +497,7 @@ export async function reEncodeToMp4(
             const preExisting = options.preExisting;
             for (const candidate of [filePath, thumbnailPath]) {
                 if (!candidate || candidate === finalPath) continue;
-                if (preExisting?.has(basename(candidate))) existingFiles.push(candidate);
+                if (source || preExisting?.has(basename(candidate))) existingFiles.push(candidate);
                 else tmpFiles.push(candidate);
             }
 
@@ -487,6 +506,7 @@ export async function reEncodeToMp4(
                 success: true,
                 cancelled: false,
                 message: `Re-encoding completed successfully. Saved as: ${filename}.mp4`,
+                file: basename(finalPath),
                 tmpFiles,
                 existingFiles
             };
@@ -509,6 +529,7 @@ export async function reEncodeToMp4(
             tmpFiles: []
         };
     } finally {
+        if (stage) await fs.rm(stage, { recursive: true, force: true }).catch(() => { });
         taskManager.endTask(task);
     }
 }
@@ -532,7 +553,7 @@ export async function getLocalMediaInfo(downloadFolder: string, fileHint: string
 
 /** Extract audio from a media file in the download folder. */
 export async function extractAudioFromFile(
-    downloadFolder: string, fileHint: string, options: { format?: string } = {}, onProgress: Progress = noop
+    downloadFolder: string, fileHint: string, options: { format?: string; protectExisting?: boolean; signal?: AbortSignal } = {}, onProgress: Progress = noop
 ): Promise<AudioExtractionResult> {
     const format = options.format || 'best';
     logger.info('Extracting audio from file:', { downloadFolder, fileHint, format });
@@ -549,6 +570,7 @@ export async function extractAudioFromFile(
         };
     }
 
+    let stage: string | undefined;
     try {
         const media = await findMediaFile(downloadFolder, fileHint);
         if (!media) {
@@ -596,7 +618,8 @@ export async function extractAudioFromFile(
         } catch { /* safe to use original filename */ }
 
         const tempFilename = `${baseName}_extracting_${Date.now()}.${ext}`;
-        const tempPath = join(downloadFolder, tempFilename);
+        if (options.protectExisting) stage = await fs.mkdtemp(join(downloadFolder, '.vidbutler-'));
+        const tempPath = stage ? join(stage, finalFilename) : join(downloadFolder, tempFilename);
 
         onProgress(`Extracting audio (${ext}) from ${media.file}...`);
 
@@ -625,7 +648,8 @@ export async function extractAudioFromFile(
         }
 
         if (result.success) {
-            await fs.rename(tempPath, finalPath);
+            if (stage) await publishFiles(stage, downloadFolder, [finalFilename], options.signal);
+            else await fs.rename(tempPath, finalPath);
             logger.info(`Successfully extracted audio: ${finalPath}`);
             return {
                 success: true,
@@ -653,6 +677,7 @@ export async function extractAudioFromFile(
             error: errorMessage(err)
         };
     } finally {
+        if (stage) await fs.rm(stage, { recursive: true, force: true }).catch(() => { });
         taskManager.endTask(task);
     }
 }
@@ -703,6 +728,7 @@ export async function downloadWithHardsub(options: HardsubOptions, onProgress: P
         const manifestFile = join(getScratchDirectory(), `ytdl-sub-${Date.now()}-${Math.random().toString(36).slice(2, 7)}.txt`);
         const subsFlag = subtitleType === 'manual' ? '--write-subs' : '--write-auto-subs';
         const args = [
+            ...(options.isolatedDownload ? ['--ignore-config'] : []),
             '--no-playlist',
             '-f', 'bestvideo+bestaudio/best',
             subsFlag, '--sub-langs', subtitleLang,
@@ -846,6 +872,7 @@ export async function downloadWithHardsub(options: HardsubOptions, onProgress: P
                 success: true,
                 cancelled: false,
                 message: `Hardsub completed! Saved as: ${videoName}${codecSuffix}.mp4`,
+                file: basename(finalPath),
                 tmpFiles,
                 existingFiles
             };

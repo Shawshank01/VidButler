@@ -3,12 +3,12 @@ import assert from 'node:assert/strict';
 import { promises as fs } from 'fs';
 import { spawn } from 'child_process';
 import { tmpdir } from 'os';
-import { join } from 'path';
+import { basename, dirname, join } from 'path';
 import { runAgent, shapeResult } from '../src/llm/agent.ts';
 import { TOOLS, getToolDeclarations, getRisk, getTool } from '../src/llm/tool-registry.ts';
 import { ProviderError } from '../src/llm/errors.ts';
 import { buildSystemPrompt } from '../src/llm/prompt.ts';
-import { resolveFormatCode, videoFormatArgs } from '../src/llm/tools/download.ts';
+import { videoFormatArgs } from '../src/llm/tools/download.ts';
 import catalog from '../src/i18n/catalog.cts';
 import { MESSAGES } from '../src/llm/messages.ts';
 import { taskManager } from '../src/core/task-manager.ts';
@@ -47,8 +47,7 @@ test('resolution-limited downloads prefer resolution over codec and allow a cont
     assert.equal(args[args.indexOf('--format-sort') + 1], 'res,vcodec:h264,ext:mp4:m4a');
     assert.equal(args[args.indexOf('--merge-output-format') + 1], 'mp4/mkv');
     assert.ok(!args.includes('--remux-video'));
-    const explicit = videoFormatArgs({ maxHeight: 1440, formatCode: '400+140', container: 'mp4' });
-    assert.match(explicit[explicit.indexOf('-f') + 1], /^400\+140/);
+    assert.throws(() => videoFormatArgs({ maxHeight: 1440, formatCode: '400+140', container: 'mp4' }), /either a resolution or an exact format code/);
 });
 
 test('compatible video download requires H.264 and AAC without a codec fallback', async () => {
@@ -156,7 +155,7 @@ test('the agent downloads video and audio sections and reports the finished clip
             writeFileSync(clip, 'media');
             writeFileSync(report, clip + '\\n');
             console.log('[download] Finished');
-        `, reportFile, join(folder, filenames[index++])]);
+        `, reportFile, join(args[args.indexOf('-P') + 1], filenames[index++])]);
     });
     const provider = scriptedProvider([
         { toolCalls: [
@@ -190,7 +189,8 @@ test('the agent downloads video and audio sections and reports the finished clip
         assert.equal(option('--download-sections'), '*75.25-150.5');
         assert.equal(option('--cookies-from-browser'), 'brave');
         assert.equal(option('--proxy'), 'http://127.0.0.1:8080');
-        assert.equal(option('-P'), folder);
+        assert.equal(dirname(option('-P')), folder);
+        assert.match(basename(option('-P')), /^\.vidbutler-/);
         return option;
     });
     assert.match(commands[0]('-f'), /height=720/);
@@ -1270,33 +1270,19 @@ test('reencode_mp4 describe falls back to placeholder when file is omitted', () 
     );
 });
 
-test('resolveFormatCode adds resilient fallbacks for paired streams and multi-language track codes', () => {
-    assert.equal(
-        resolveFormatCode('137+140'),
-        '137+140/137+ba[acodec^=mp4a]/137+ba'
-    );
-    assert.equal(
-        resolveFormatCode('299+140'),
-        '299+140/299+ba[acodec^=mp4a]/299+ba'
-    );
-    assert.equal(
-        resolveFormatCode('248+251'),
-        '248+251/248+ba[acodec^=opus]/248+ba'
-    );
-    assert.equal(
-        resolveFormatCode('137+140-2'),
-        '137+140-2/137+ba'
-    );
-    assert.equal(
-        resolveFormatCode('140'),
-        '140/ba[acodec^=mp4a]/ba'
-    );
-    assert.equal(
-        resolveFormatCode('251'),
-        '251/ba[acodec^=opus]/ba'
-    );
-    assert.equal(resolveFormatCode('18'), '18');
-    assert.equal(resolveFormatCode('137+140/best'), '137+140/best');
-    assert.equal(resolveFormatCode(undefined), undefined);
+test('exact format IDs do not acquire a silent audio fallback', () => {
+    const args = videoFormatArgs({ formatCode: '137+140', container: 'mp4' });
+    assert.equal(args[args.indexOf('-f') + 1], '137+140');
 });
 
+test('explicit resolution and format preferences reach validation together', async (t) => {
+    const downloader = t.mock.method(taskManager, 'spawnProcess');
+    const url = 'https://example.test/video';
+    const provider = scriptedProvider([
+        { toolCalls: [call('download_video', { url })] }, { text: 'Which should I use?' }
+    ]);
+    await runAgent({ provider, system: 's', history: [], userText: `Download 2K with format 313+140 from ${url}`, ctx: { downloadFolder: tmpdir() } });
+    assert.equal(downloader.mock.callCount(), 0);
+    const result = provider.seen[1].find((msg) => msg.role === 'tool').result;
+    assert.match(result.error, /either a resolution or an exact format code/);
+});

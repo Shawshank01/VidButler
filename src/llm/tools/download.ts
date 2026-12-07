@@ -1,6 +1,7 @@
 // Tools that download media or sidecar files into the user's download folder.
 import { basename } from 'path';
 import { downloadSubtitle } from '../../core/tools.ts';
+import { publishFiles } from '../../core/publish-files.ts';
 import { requireFolder } from '../context.ts';
 import {
     validateUrl,
@@ -13,36 +14,7 @@ import {
 } from '../validate.ts';
 import { TOOL_NAMES } from './names.ts';
 import { MESSAGES } from '../messages.ts';
-import { AUDIO_FORMATS, commonArgs, defineTool, lastLines, outcome, playlistProperty, playlistRisk, resolveSubtitle, runDownload, urlProperty } from './common.ts';
-
-/**
- * If formatCode is a combination like "137+140", YouTube multi-language / DRC tracks often
- * have suffixed IDs like "140-0" or "140-2" instead of bare "140". Provide fallback selectors
- * using yt-dlp's "/" operator so yt-dlp doesn't fail with "Requested format is not available".
- */
-export function resolveFormatCode(formatCode: string): string;
-export function resolveFormatCode(formatCode?: string): string | undefined;
-export function resolveFormatCode(formatCode?: string) {
-    if (!formatCode || formatCode.includes('/')) return formatCode;
-    const pairMatch = formatCode.match(/^([a-zA-Z0-9_.-]+)\+([a-zA-Z0-9_.-]+)$/);
-    if (pairMatch) {
-        const [, video, audio] = pairMatch;
-        if (audio === '140') {
-            return `${formatCode}/${video}+ba[acodec^=mp4a]/${video}+ba`;
-        }
-        if (audio === '251' || audio === '250' || audio === '249') {
-            return `${formatCode}/${video}+ba[acodec^=opus]/${video}+ba`;
-        }
-        return `${formatCode}/${video}+ba`;
-    }
-    if (formatCode === '140') {
-        return '140/ba[acodec^=mp4a]/ba';
-    }
-    if (formatCode === '251' || formatCode === '250' || formatCode === '249') {
-        return `${formatCode}/ba[acodec^=opus]/ba`;
-    }
-    return formatCode;
-}
+import { AUDIO_FORMATS, commonArgs, defineTool, lastLines, outcome, playlistProperty, playlistRisk, resolveSubtitle, runDownload, urlProperty, withDownloadStage } from './common.ts';
 
 export const MERGE_FORMATS = ['mp4', 'mkv', 'webm'] as const;
 
@@ -56,10 +28,11 @@ export function videoFormatArgs({ height, maxHeight, formatCode, container, comp
 }) {
     const specific = [];
     const filter = height ? `[height=${height}]` : maxHeight ? `[height<=${maxHeight}]` : '';
+    if (filter && formatCode) throw new ValidationError('Choose either a resolution or an exact format code before downloading.');
     if (compatible) {
         specific.push('-f', `bv*[vcodec^=avc]${filter}+ba[acodec^=mp4a]/b[vcodec^=avc][acodec^=mp4a]${filter}`);
-    } else if (formatCode && !height) {
-        specific.push('-f', resolveFormatCode(formatCode));
+    } else if (formatCode) {
+        specific.push('-f', formatCode);
     } else if (filter) {
         specific.push('-f', `bv*${filter}+ba/b${filter}`);
     } else if (container === 'mp4') {
@@ -165,8 +138,8 @@ export const downloadTools = [
         },
         required: ['url'],
         describe: (a, t) => t('toolAudio', {
-                format: !a.format || a.format === 'best' ? t('toolBest') : a.format, url: a.url || t('toolVideoLabel')
-            }),
+            format: !a.format || a.format === 'best' ? t('toolBest') : a.format, url: a.url || t('toolVideoLabel')
+        }),
         async run(args, ctx) {
             const url = validateUrl(args.url);
             const format = validateEnum(args.format, AUDIO_FORMATS, 'format', 'best');
@@ -202,22 +175,22 @@ export const downloadTools = [
         properties: { url: urlProperty, lang: langProperty },
         required: ['url', 'lang'],
         describe: (a, t) => t('toolDownloadSubtitles', {
-                lang: a.lang || t('toolSelected'), url: a.url || t('toolVideoLabel')
-            }),
+            lang: a.lang || t('toolSelected'), url: a.url || t('toolVideoLabel')
+        }),
         async run(args, ctx) {
             const url = validateUrl(args.url);
             const lang = validateLang(args.lang);
             const sub = await resolveSubtitle(url, lang, ctx);
             const folder = requireFolder(ctx);
             const subsFlag = sub.type === 'manual' ? '--write-subs' : '--write-auto-subs';
-            const result = await downloadSubtitle([
-                ...commonArgs(ctx), '--no-playlist', subsFlag, '--sub-langs', sub.code, '--skip-download', '--convert-subs', 'vtt', '-P', folder, url
-            ], ctx.onProgress, ctx.signal);
-            return outcome(result, {
-                saved_to_folder: folder,
-                files: result.files.map((file) => basename(file)),
-                output: lastLines(result.output),
-                ...(result.errorKind ? { errorKind: result.errorKind } : {})
+            return withDownloadStage(folder, async (stage) => {
+                const result = await downloadSubtitle([
+                    ...commonArgs(ctx), '--ignore-config', '--no-playlist', subsFlag, '--sub-langs', `^${sub.code}$`,
+                    '--skip-download', '--convert-subs', 'vtt', '-P', stage, '--', url
+                ], ctx.onProgress, ctx.signal);
+                const status = { saved_to_folder: folder, files: [] as string[], output: lastLines(result.output) };
+                if (!result.success) return outcome(result, { ...status, ...(result.errorKind ? { errorKind: result.errorKind } : {}) });
+                return outcome(result, { ...status, ...await publishFiles(stage, folder, result.files.map((file) => basename(file)), ctx.signal) });
             });
         }
     })

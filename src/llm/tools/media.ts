@@ -1,11 +1,13 @@
 // Tools built on ffmpeg and ffprobe.
+import { basename } from 'path';
 import { reEncodeToMp4, downloadWithHardsub, getLocalMediaInfo, extractAudioFromFile } from '../../core/tools.ts';
+import { publishFiles } from '../../core/publish-files.ts';
 import { findMediaFile } from '../../core/media-files.ts';
 import { requireFolder } from '../context.ts';
 import { MESSAGES } from '../messages.ts';
 import { validateUrl, validateLang, validateFileHint, validateEnum } from '../validate.ts';
 import { TOOL_NAMES } from './names.ts';
-import { AUDIO_FORMATS, defineTool, mediaOutcome, outcome, progressOf, resolveSubtitle, urlProperty } from './common.ts';
+import { AUDIO_FORMATS, defineTool, mediaOutcome, outcome, progressOf, resolveSubtitle, urlProperty, withDownloadStage } from './common.ts';
 
 const CODECS = ['h264', 'hevc'];
 const POSITIONS = ['bottom', 'top'];
@@ -75,20 +77,27 @@ export const mediaTools = [
             const folder = requireFolder(ctx);
 
             const sub = await resolveSubtitle(url, lang, ctx);
-            const res = await downloadWithHardsub(
-                {
+            return withDownloadStage(folder, async (stage) => {
+                ctx.signal?.throwIfAborted();
+                const res = await downloadWithHardsub({
                     url,
                     browser: ctx.browser,
                     proxy: ctx.proxy,
-                    downloadFolder: folder,
+                    downloadFolder: stage,
+                    isolatedDownload: true,
                     subtitleLang: sub.code,
                     subtitleType: sub.type,
                     codec,
                     subtitlePosition: position
-                },
-                progressOf(ctx)
-            );
-            return mediaOutcome(res);
+                }, progressOf(ctx));
+                if (!res.success || !res.file) return mediaOutcome(res);
+                const temporary = res.tmpFiles.map((file) => basename(file));
+                const saved = await publishFiles(stage, folder, [res.file, ...temporary], ctx.signal);
+                return {
+                    ...mediaOutcome(res), files: [res.file], existing_files: saved.existing_files,
+                    temporary_files: temporary.filter((name) => !saved.existing_files.includes(name))
+                };
+            });
         }
     }),
     defineTool({
@@ -103,7 +112,9 @@ export const mediaTools = [
             }
         },
         required: ['file'],
-        describe: (a, t) => t('toolReencode', { file: a.file || t('toolVideoLabel') }),
+        describe: (a, t) => typeof a.file === 'string' && !/\.mp4$/i.test(a.file)
+            ? `${t('reencode')} "${a.file}" → MP4 (H.264/AAC)`
+            : t('toolReencode', { file: a.file || t('toolVideoLabel') }),
         async run(args, ctx) {
             const folder = requireFolder(ctx);
             const fileHint = typeof args.file === 'string' ? args.file.trim() : '';
@@ -114,7 +125,7 @@ export const mediaTools = [
                 };
             }
             const file = validateFileHint(fileHint);
-            return mediaOutcome(await reEncodeToMp4(folder, file, progressOf(ctx)));
+            return mediaOutcome(await reEncodeToMp4(folder, file, progressOf(ctx), { protectExisting: true, signal: ctx.signal }));
         }
     }),
     defineTool({
@@ -136,8 +147,8 @@ export const mediaTools = [
         },
         required: ['file'],
         describe: (a, t) => t('toolExtractAudio', {
-                format: !a.format || a.format === 'best' ? t('toolBest') : a.format, file: a.file || t('toolVideoLabel')
-            }),
+            format: !a.format || a.format === 'best' ? t('toolBest') : a.format, file: a.file || t('toolVideoLabel')
+        }),
         async run(args, ctx) {
             const folder = requireFolder(ctx);
             let fileHint = typeof args.file === 'string' ? args.file.trim() : '';
@@ -157,7 +168,7 @@ export const mediaTools = [
             }
             const file = validateFileHint(fileHint);
             const format = validateEnum(args.format, AUDIO_FORMATS, 'format', 'best');
-            const res = await extractAudioFromFile(folder, file, { format }, progressOf(ctx));
+            const res = await extractAudioFromFile(folder, file, { format, protectExisting: true, signal: ctx.signal }, progressOf(ctx));
             const extractedFile = res.success ? res.file : undefined;
             return outcome(res, {
                 file: extractedFile,
