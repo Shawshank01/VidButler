@@ -225,7 +225,7 @@ test('re-encode and hardsub commands overwrite their temporary output instead of
     assert.equal(reEncode.at(-1), '/out.mp4');
     assert.deepEqual(reEncode.slice(1, 3), ['-i', '/in.mp4']);
 
-    for (const thumbnailPath of [null, '/thumb.jpg']) {
+    for (const thumbnailPath of [null, '/thumb.jpg', '/thumb.WEBP']) {
         const hardsub = buildFfmpegHardsubArgs({
             videoPath: '/in.mp4',
             outputPath: '/out.mp4',
@@ -237,6 +237,9 @@ test('re-encode and hardsub commands overwrite their temporary output instead of
         assert.equal(hardsub[0], '-y');
         assert.equal(hardsub.at(-1), '/out.mp4');
         assert.deepEqual(hardsub.slice(1, 3), ['-i', '/in.mp4']);
+        if (thumbnailPath) {
+            assert.equal(hardsub[hardsub.indexOf('-c:v:1') + 1], thumbnailPath.endsWith('.WEBP') ? 'mjpeg' : 'copy');
+        }
     }
 });
 

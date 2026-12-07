@@ -1,5 +1,6 @@
 import { spawn } from 'child_process';
 import { promises as fs } from 'fs';
+import { extname } from 'path';
 import { findExecutable } from '../dependencies.ts';
 import { taskManager } from './task-manager.ts';
 import type { MediaTask } from './task-manager.ts';
@@ -53,6 +54,11 @@ const TRANSCODE_CONFIG = {
         : ['libfdk_aac', 'aac']
 };
 
+function attachedPictureArgs(thumbnailPath: string): string[] {
+    const codec = extname(thumbnailPath).toLowerCase() === '.webp' ? 'mjpeg' : 'copy';
+    return ['-c:v:1', codec, '-disposition:v:1', 'attached_pic'];
+}
+
 // Helper to construct FFmpeg arguments for re-encoding
 export function buildFfmpegReEncodeArgs({ filePath, outputPath, thumbnailPath, audioCodec }: OutputPaths & {
     filePath: string;
@@ -69,7 +75,7 @@ export function buildFfmpegReEncodeArgs({ filePath, outputPath, thumbnailPath, a
             '-tag:v:0', TRANSCODE_CONFIG.tagH264,
             ...aacEncoderArgs(audioCodec, ':0')
         );
-        args.push('-c:v:1', 'copy', '-disposition:v:1', 'attached_pic');
+        args.push(...attachedPictureArgs(thumbnailPath));
     } else {
         args.push(
             '-c:v', 'libx264',
@@ -128,7 +134,7 @@ export function buildFfmpegHardsubArgs({
     args.push(...aacEncoderArgs(audioCodec, thumbnailPath ? ':0' : ''));
 
     if (thumbnailPath) {
-        args.push('-c:v:1', 'copy', '-disposition:v:1', 'attached_pic');
+        args.push(...attachedPictureArgs(thumbnailPath));
     }
 
     args.push('-abort_on', 'empty_output_stream', outputPath);

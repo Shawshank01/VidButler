@@ -6,7 +6,7 @@ import { join } from 'path';
 import { spawnSync } from 'child_process';
 import { findMediaFile } from '../src/core/media-files.ts';
 import { probeMedia, summarizeMediaInfo } from '../src/core/ffmpeg.ts';
-import { getLocalMediaInfo, extractAudioFromFile } from '../src/core/tools.ts';
+import { getLocalMediaInfo, extractAudioFromFile, reEncodeToMp4 } from '../src/core/tools.ts';
 import { getTool, getRisk } from '../src/llm/tool-registry.ts';
 import { runAgent } from '../src/llm/agent.ts';
 import { ValidationError } from '../src/llm/validate.ts';
@@ -221,6 +221,30 @@ test('get_local_media_info inspects a real media file with an ellipsis in its na
     assert.equal(res.audio?.codec, 'mp3');
     assert.equal(res.audio?.channels, 2);
     assert.equal(res.audio?.sample_rate_hz, 44100);
+});
+
+test('reEncodeToMp4 embeds a WebP thumbnail as JPEG cover art', async (t) => {
+    const cover = Buffer.from('524946463c000000574542505650382030000000d001009d012a1000100002003425a00274ba01f80003b000fef0e8f7ff20b96175c8d7ff203fe407fc80fff8f2000000', 'hex');
+    const dir = await makeFolder({ 'clip.webp': cover });
+    t.after(() => fs.rm(dir, { recursive: true, force: true }));
+    const file = 'clip.mp4';
+    const fixture = spawnSync('ffmpeg', [
+        '-v', 'error', '-f', 'lavfi', '-i', 'color=black:s=64x64:d=0.5',
+        '-f', 'lavfi', '-i', 'sine=duration=0.5', '-c:v', 'libx264', '-c:a', 'aac', join(dir, file)
+    ]);
+    if (fixture.status !== 0 || spawnSync('ffprobe', ['-version']).status !== 0) {
+        t.skip('Requires FFmpeg with libx264 and ffprobe.');
+        return;
+    }
+
+    const result = await reEncodeToMp4(dir, file);
+    assert.equal(result.success, true, result.error);
+    const probe = await probeMedia(join(dir, file));
+    assert.ok(probe.ok);
+    assert.ok(probe.data.streams.some((stream) => stream.codec_name === 'mjpeg' && stream.disposition?.attached_pic === 1));
+    assert.ok(probe.data.streams.some((stream) => stream.codec_name === 'h264'));
+    assert.ok(Number(probe.data.format.duration) >= 0.5);
+    assert.deepEqual(await fs.readFile(join(dir, 'clip.webp')), cover);
 });
 
 test('agent runs get_local_media_info and tool rejects path traversal', async () => {
