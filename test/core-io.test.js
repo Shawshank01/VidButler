@@ -9,6 +9,7 @@ import { findHardsubSourceFiles, findMatchingThumbnail } from '../src/core/media
 import { buildFfmpegHardsubArgs, buildFfmpegReEncodeArgs, runFfmpegWithCodecFallback } from '../src/core/ffmpeg.ts';
 import { taskManager } from '../src/core/task-manager.ts';
 import { cancelCurrentTask, deleteTemporaryFiles, downloadSubtitle, downloadWithHardsub, listSubtitles, reEncodeToMp4, runYtDlp } from '../src/core/tools.ts';
+import { getTool } from '../src/llm/tool-registry.ts';
 
 async function makeFolder(files) {
     const dir = await fs.mkdtemp(join(tmpdir(), 'ytdl-core-io-test-'));
@@ -57,9 +58,58 @@ test('Classic subtitle downloads require a nonempty VTT reported by yt-dlp', asy
             const result = await downloadSubtitle(['--write-subs', '--sub-langs', 'en', '--skip-download', '--convert-subs', 'vtt', '-P', dir, 'https://example.test/video']);
             assert.equal(result.success, success);
             assert.equal(result.errorKind, errorKind);
+            assert.deepEqual(result.files, paths.includes(saved) ? [saved] : []);
             if (!errorKind && !success && code === 0) {
                 assert.equal(result.error, 'Subtitle file was not saved.');
             }
+        });
+    }
+});
+
+test('AI subtitle downloads share saved-file verification and return the verified file names', {
+    skip: process.platform === 'win32' ? 'uses a shell-script stand-in for subtitle discovery' : false
+}, async (t) => {
+    const dir = await fs.mkdtemp(join(tmpdir(), 'ytdl-ai-subtitle-check-'));
+    const bin = join(dir, 'bin');
+    const folder = join(dir, 'downloads');
+    const oldPath = process.env.PATH;
+    t.after(async () => {
+        process.env.PATH = oldPath;
+        await fs.rm(dir, { recursive: true, force: true });
+    });
+    await fs.mkdir(bin);
+    await fs.mkdir(folder);
+    await fs.writeFile(join(bin, 'yt-dlp'), '#!/bin/sh\nprintf \'%s\' \'{"subtitles":{"en":[{"name":"English"}]}}\'\n', { mode: 0o755 });
+    await fs.writeFile(join(folder, 'old.en.vtt'), 'WEBVTT\n');
+    process.env.PATH = `${bin}:${oldPath}`;
+
+    for (const [description, contents, output] of [
+        ['missing track', null, '[info] There are no subtitles for the requested languages'],
+        ['empty VTT', '', ''],
+        ['saved VTT', 'WEBVTT\n', '']
+    ]) {
+        await t.test(description, async (t) => {
+            t.mock.method(taskManager, 'spawnProcess', (_task, _command, args) => {
+                assert.ok(args.includes('--no-playlist'));
+                const reportFlag = args.indexOf('--print-to-file');
+                assert.equal(args[reportFlag + 1], 'after_video:%(requested_downloads.:.__files_to_move)j');
+                if (contents !== null) {
+                    const path = join(folder, 'new.en.vtt');
+                    writeFileSync(path, contents);
+                    writeFileSync(args[reportFlag + 2], JSON.stringify([{ [path]: path }]) + '\n');
+                }
+                const child = Object.assign(new EventEmitter(), { stdout: new EventEmitter(), stderr: new EventEmitter() });
+                queueMicrotask(() => {
+                    if (output) child.stdout.emit('data', Buffer.from(output + '\n'));
+                    child.emit('close', 0);
+                });
+                return child;
+            });
+            const result = await getTool('download_subtitles').run({ url: 'https://example.test/video', lang: 'en' }, { downloadFolder: folder });
+            assert.equal(result.ok, Boolean(contents));
+            assert.deepEqual(result.files, contents ? ['new.en.vtt'] : []);
+            if (contents === null) assert.equal(result.errorKind, 'subtitle_unavailable');
+            if (contents === '') assert.equal(result.error, 'Subtitle file was not saved.');
         });
     }
 });

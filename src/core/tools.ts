@@ -30,7 +30,7 @@ export type MediaOperationResult =
     | { success: false; cancelled: true; error: string };
 
 type DownloadResult = MediaOperationResult & { code: number | null; output: string; error: string };
-type SubtitleDownloadResult = DownloadResult & { errorKind?: 'subtitle_unavailable' };
+type SubtitleDownloadResult = DownloadResult & { files: string[]; errorKind?: 'subtitle_unavailable' };
 export type ConversionResult = MediaOperationResult & {
     message: string;
     tmpFiles: string[];
@@ -202,32 +202,33 @@ export function parseSidecarReport(content: string): string[] {
 }
 
 /** Verify the VTT reported by this invocation before reporting subtitle success. */
-export async function downloadSubtitle(args: string[], onProgress: Progress = noop): Promise<SubtitleDownloadResult> {
+export async function downloadSubtitle(args: string[], onProgress: Progress = noop, signal?: AbortSignal): Promise<SubtitleDownloadResult> {
     const dir = await fs.mkdtemp(join(getScratchDirectory(), 'ytdl-subtitle-'));
     const report = join(dir, 'files.jsonl');
     try {
+        signal?.throwIfAborted();
+        const files: string[] = [];
         const result = await runYtDlp(['--print-to-file', SIDECAR_REPORT_TEMPLATE, report, ...args], onProgress);
-        if (result.cancelled) return result;
+        if (result.cancelled) return { ...result, files };
         let paths: string[] = [];
         try {
             paths = parseSidecarReport(await fs.readFile(report, 'utf8'));
         } catch { /* yt-dlp can exit without writing a report */ }
-        let saved = false;
         for (const path of paths) {
             if (typeof path !== 'string' || extname(path).toLowerCase() !== '.vtt') continue;
             const info = await fs.lstat(path).catch(() => undefined);
             if (info?.isFile() && info.size > 0) {
-                saved = true;
-                break;
+                files.push(path);
             }
         }
-        if (!saved && /^(?:\[info\] |ERROR: )?There are no subtitles for the requested languages\s*$/m.test(result.output)) {
-            return { ...result, success: false, error: 'No subtitles available for the selected language.', errorKind: 'subtitle_unavailable' };
+        signal?.throwIfAborted();
+        if (files.length === 0 && /^(?:\[info\] |ERROR: )?There are no subtitles for the requested languages\s*$/m.test(result.output)) {
+            return { ...result, files, success: false, error: 'No subtitles available for the selected language.', errorKind: 'subtitle_unavailable' };
         }
-        if (result.success && !saved) {
-            return { ...result, success: false, error: 'Subtitle file was not saved.' };
+        if (result.success && files.length === 0) {
+            return { ...result, files, success: false, error: 'Subtitle file was not saved.' };
         }
-        return result;
+        return { ...result, files };
     } finally {
         await fs.rm(dir, { recursive: true, force: true }).catch(() => { });
     }

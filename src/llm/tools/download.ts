@@ -1,4 +1,7 @@
 // Tools that download media or sidecar files into the user's download folder.
+import { basename } from 'path';
+import { downloadSubtitle } from '../../core/tools.ts';
+import { requireFolder } from '../context.ts';
 import {
     validateUrl,
     validateLang,
@@ -10,7 +13,7 @@ import {
 } from '../validate.ts';
 import { TOOL_NAMES } from './names.ts';
 import { MESSAGES } from '../messages.ts';
-import { AUDIO_FORMATS, defineTool, playlistProperty, playlistRisk, resolveSubtitle, runDownload, urlProperty } from './common.ts';
+import { AUDIO_FORMATS, commonArgs, defineTool, lastLines, outcome, playlistProperty, playlistRisk, resolveSubtitle, runDownload, urlProperty } from './common.ts';
 
 /**
  * If formatCode is a combination like "137+140", YouTube multi-language / DRC tracks often
@@ -205,12 +208,17 @@ export const downloadTools = [
             const url = validateUrl(args.url);
             const lang = validateLang(args.lang);
             const sub = await resolveSubtitle(url, lang, ctx);
+            const folder = requireFolder(ctx);
             const subsFlag = sub.type === 'manual' ? '--write-subs' : '--write-auto-subs';
-            return runDownload(
-                [subsFlag, '--sub-langs', sub.code, '--skip-download', '--convert-subs', 'vtt'],
-                url,
-                ctx
-            );
+            const result = await downloadSubtitle([
+                ...commonArgs(ctx), '--no-playlist', subsFlag, '--sub-langs', sub.code, '--skip-download', '--convert-subs', 'vtt', '-P', folder, url
+            ], ctx.onProgress, ctx.signal);
+            return outcome(result, {
+                saved_to_folder: folder,
+                files: result.files.map((file) => basename(file)),
+                output: lastLines(result.output),
+                ...(result.errorKind ? { errorKind: result.errorKind } : {})
+            });
         }
     })
 ];
