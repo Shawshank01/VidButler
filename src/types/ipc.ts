@@ -1,5 +1,5 @@
 import type {
-    runYtDlp, reEncodeToMp4, listSubtitles, downloadWithHardsub, getFormatInfo
+    runYtDlp, reEncodeToMp4, listSubtitles, downloadSubtitle, downloadWithHardsub, getFormatInfo
 } from '../core/tools.ts';
 import type { checkSystemDependencies } from '../dependencies.ts';
 import type { AiContext, AiEvent, AiSendResult, AiSettingsSnapshot, AiSettingsUpdate, AiTestConnectionOptions } from '../llm/types.js';
@@ -34,6 +34,7 @@ interface Invocations {
     're-encode-to-mp4': [[downloadFolder: string, videoId: string], Awaited<ReturnType<typeof reEncodeToMp4>>];
     'open-external': [[url: string], boolean];
     'list-subtitles': [[url: string, browser: string, proxy: string], Awaited<ReturnType<typeof listSubtitles>>];
+    'download-subtitle': [[args: string[]], Awaited<ReturnType<typeof downloadSubtitle>>];
     'download-with-hardsub': [[options: Parameters<typeof downloadWithHardsub>[0]], Awaited<ReturnType<typeof downloadWithHardsub>>];
     'cancel-command': [[], boolean];
     'delete-temporary-files': [[paths: string[]], void];

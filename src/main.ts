@@ -16,6 +16,7 @@ import {
     runYtDlp,
     getFormatInfo,
     listSubtitles,
+    downloadSubtitle,
     reEncodeToMp4,
     downloadWithHardsub,
     deleteTemporaryFiles
@@ -509,6 +510,11 @@ handle('delete-local-data', async (event) => {
 
 // IPC handler for listing available subtitles
 handle('list-subtitles', async (_event, url, browser, proxy) => listSubtitles(url, browser, proxy));
+
+handle('download-subtitle', async (event, args) => {
+    lastDownloadPreExisting = null;
+    return downloadSubtitle(args, progressReporter(event));
+});
 
 // IPC handler for downloading video with hardcoded subtitles
 handle('download-with-hardsub', async (event, options) => {

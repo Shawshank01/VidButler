@@ -1,7 +1,7 @@
 // Helpers shared by the tool definitions.
 import { promises as fs } from 'fs';
 import { basename, join } from 'path';
-import { runYtDlp, listSubtitles } from '../../core/tools.ts';
+import { runYtDlp, listSubtitles, parseSidecarReport, SIDECAR_REPORT_TEMPLATE } from '../../core/tools.ts';
 import { ValidationError } from '../validate.ts';
 import { requireFolder } from '../context.ts';
 import { getScratchDirectory } from '../../core/local-data.ts';
@@ -130,8 +130,7 @@ export async function runDownload(specificArgs: string[], url: string, ctx: Tool
         ...(playlist ? [] : ['--no-playlist']),
         ...specificArgs,
         '--print-to-file',
-        // With --skip-download, yt-dlp moves the sidecars without running the after_move stage.
-        sidecarOnly ? 'after_video:%(requested_downloads.:.__files_to_move)j' : 'after_move:filepath',
+        sidecarOnly ? SIDECAR_REPORT_TEMPLATE : 'after_move:filepath',
         manifestFile,
         '-P', folder,
         url
@@ -140,12 +139,10 @@ export async function runDownload(specificArgs: string[], url: string, ctx: Tool
     let files: string[] = [];
     try {
         const content = await fs.readFile(manifestFile, 'utf8');
-        const lines = content.split(/[\r\n]+/).map((line) => line.trim()).filter(Boolean);
         if (sidecarOnly) {
-            const paths: Record<string, string>[] = lines.filter((line) => line !== 'NA').flatMap((line) => JSON.parse(line));
-            files = [...new Set(paths.flatMap((moves) => Object.values(moves)))];
+            files = parseSidecarReport(content);
         } else {
-            files = lines;
+            files = content.split(/[\r\n]+/).map((line) => line.trim()).filter(Boolean);
         }
     } catch { /* yt-dlp may exit without writing a report */ }
     try { await fs.unlink(manifestFile); } catch { /* ignore */ }

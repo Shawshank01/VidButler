@@ -4,7 +4,7 @@
 // instead of an Electron IPC event. This lets the classic UI (via IPC handlers in main.ts)
 // and any future caller (e.g. an LLM agent) share exactly the same implementation.
 import { getScratchDirectory, spawnYtDlp } from './local-data.ts';
-import { basename, join, parse } from 'path';
+import { basename, extname, join, parse } from 'path';
 import { promises as fs } from 'fs';
 import { checkFfmpegSubtitlesSupport, findExecutable } from '../dependencies.ts';
 import { taskManager } from './task-manager.ts';
@@ -30,6 +30,7 @@ export type MediaOperationResult =
     | { success: false; cancelled: true; error: string };
 
 type DownloadResult = MediaOperationResult & { code: number | null; output: string; error: string };
+type SubtitleDownloadResult = DownloadResult & { errorKind?: 'subtitle_unavailable' };
 export type ConversionResult = MediaOperationResult & {
     message: string;
     tmpFiles: string[];
@@ -187,6 +188,49 @@ export async function runYtDlp(args: string[], onProgress: Progress = noop): Pro
             }
         });
     });
+}
+
+// Skip-download moves sidecars before after_video and does not run after_move.
+export const SIDECAR_REPORT_TEMPLATE = 'after_video:%(requested_downloads.:.__files_to_move)j';
+
+export function parseSidecarReport(content: string): string[] {
+    const moves: Record<string, string>[] = content.split(/[\r\n]+/)
+        .map((line) => line.trim())
+        .filter((line) => line && line !== 'NA')
+        .flatMap((line) => JSON.parse(line));
+    return [...new Set(moves.flatMap((move) => Object.values(move)))];
+}
+
+/** Verify the VTT reported by this invocation before reporting subtitle success. */
+export async function downloadSubtitle(args: string[], onProgress: Progress = noop): Promise<SubtitleDownloadResult> {
+    const dir = await fs.mkdtemp(join(getScratchDirectory(), 'ytdl-subtitle-'));
+    const report = join(dir, 'files.jsonl');
+    try {
+        const result = await runYtDlp(['--print-to-file', SIDECAR_REPORT_TEMPLATE, report, ...args], onProgress);
+        if (result.cancelled) return result;
+        let paths: string[] = [];
+        try {
+            paths = parseSidecarReport(await fs.readFile(report, 'utf8'));
+        } catch { /* yt-dlp can exit without writing a report */ }
+        let saved = false;
+        for (const path of paths) {
+            if (typeof path !== 'string' || extname(path).toLowerCase() !== '.vtt') continue;
+            const info = await fs.lstat(path).catch(() => undefined);
+            if (info?.isFile() && info.size > 0) {
+                saved = true;
+                break;
+            }
+        }
+        if (!saved && /^(?:\[info\] |ERROR: )?There are no subtitles for the requested languages\s*$/m.test(result.output)) {
+            return { ...result, success: false, error: 'No subtitles available for the selected language.', errorKind: 'subtitle_unavailable' };
+        }
+        if (result.success && !saved) {
+            return { ...result, success: false, error: 'Subtitle file was not saved.' };
+        }
+        return result;
+    } finally {
+        await fs.rm(dir, { recursive: true, force: true }).catch(() => { });
+    }
 }
 
 /** Run a short, non-task yt-dlp query for metadata or format information. */

@@ -1,14 +1,14 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
-import { promises as fs } from 'fs';
+import { promises as fs, writeFileSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
 import { attachLineStreamFilters } from '../src/core/log-filter.ts';
 import { findHardsubSourceFiles, findMatchingThumbnail } from '../src/core/media-files.ts';
 import { buildFfmpegHardsubArgs, buildFfmpegReEncodeArgs, runFfmpegWithCodecFallback } from '../src/core/ffmpeg.ts';
 import { taskManager } from '../src/core/task-manager.ts';
-import { cancelCurrentTask, deleteTemporaryFiles, downloadWithHardsub, listSubtitles, reEncodeToMp4, runYtDlp } from '../src/core/tools.ts';
+import { cancelCurrentTask, deleteTemporaryFiles, downloadSubtitle, downloadWithHardsub, listSubtitles, reEncodeToMp4, runYtDlp } from '../src/core/tools.ts';
 
 async function makeFolder(files) {
     const dir = await fs.mkdtemp(join(tmpdir(), 'ytdl-core-io-test-'));
@@ -19,6 +19,50 @@ async function makeFolder(files) {
     }
     return dir;
 }
+
+test('Classic subtitle downloads require a nonempty VTT reported by yt-dlp', async (t) => {
+    const dir = await fs.mkdtemp(join(tmpdir(), 'ytdl-subtitle-check-'));
+    t.after(() => fs.rm(dir, { recursive: true, force: true }));
+    const saved = join(dir, 'selected.en.vtt');
+    const empty = join(dir, 'empty.en.vtt');
+    const stale = join(dir, 'old.en.vtt');
+    const missing = join(dir, 'missing.en.vtt');
+    await fs.writeFile(saved, 'WEBVTT\n');
+    await fs.writeFile(empty, '');
+    await fs.writeFile(stale, 'WEBVTT\n');
+    const message = 'There are no subtitles for the requested languages';
+    for (const [description, paths, output, code, success, errorKind] of [
+        ['missing track on stdout', [], '[info] ' + message, 0, false, 'subtitle_unavailable'],
+        ['missing track on stderr', [], 'ERROR: ' + message, 1, false, 'subtitle_unavailable'],
+        ['no report despite an old VTT', [], '', 0, false],
+        ['only nonexistent or empty reported files', [missing, empty], '', 0, false],
+        ['a playlist entry saved a subtitle', [saved], '[info] ' + message, 0, true],
+        ['download error stays an error', [saved], 'ERROR: HTTP Error 403', 1, false]
+    ]) {
+        await t.test(description, async (t) => {
+            t.mock.method(taskManager, 'spawnProcess', (_task, _command, args) => {
+                const child = Object.assign(new EventEmitter(), { stdout: new EventEmitter(), stderr: new EventEmitter() });
+                const reportFlag = args.indexOf('--print-to-file');
+                assert.notEqual(reportFlag, -1);
+                assert.equal(args[reportFlag + 1], 'after_video:%(requested_downloads.:.__files_to_move)j');
+                if (paths.length) {
+                    writeFileSync(args[reportFlag + 2], JSON.stringify([Object.fromEntries(paths.map((path) => [path, path]))]) + '\n');
+                }
+                queueMicrotask(() => {
+                    if (output) child[code === 0 ? 'stdout' : 'stderr'].emit('data', Buffer.from(output + '\n'));
+                    child.emit('close', code);
+                });
+                return child;
+            });
+            const result = await downloadSubtitle(['--write-subs', '--sub-langs', 'en', '--skip-download', '--convert-subs', 'vtt', '-P', dir, 'https://example.test/video']);
+            assert.equal(result.success, success);
+            assert.equal(result.errorKind, errorKind);
+            if (!errorKind && !success && code === 0) {
+                assert.equal(result.error, 'Subtitle file was not saved.');
+            }
+        });
+    }
+});
 
 // ---------- output decoding ----------
 

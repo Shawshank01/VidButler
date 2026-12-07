@@ -35,6 +35,7 @@ export interface ElectronAPI {
     openFilesAndFoldersSettings: () => Promise<InvokeResult<'open-external'>>;
     platform: NodeJS.Platform;
     listSubtitles: InvokeMethod<'list-subtitles'>;
+    downloadSubtitle: InvokeMethod<'download-subtitle'>;
     downloadWithHardsub: InvokeMethod<'download-with-hardsub'>;
     /** Resolves to true if a task was running and has been cancelled. */
     cancelCommand: InvokeMethod<'cancel-command'>;

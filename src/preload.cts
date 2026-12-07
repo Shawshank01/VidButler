@@ -42,6 +42,7 @@ const electronAPI: ElectronAPI = {
         ),
     // Hardsub feature APIs
     listSubtitles: (url, browser, proxy) => invoke('list-subtitles', url, browser, proxy),
+    downloadSubtitle: (args) => invoke('download-subtitle', args),
     downloadWithHardsub: (options) => invoke('download-with-hardsub', options),
     // Generic command API
     cancelCommand: () => invoke('cancel-command'),
