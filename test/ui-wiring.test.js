@@ -287,6 +287,19 @@ test('the main process denies new windows and unexpected navigations', () => {
     assert.match(main, /event\.preventDefault\(\)/);
 });
 
+test('cleanup modal uses native dialog with per-file checkboxes and safe autofocus', () => {
+    assert.match(html, /<dialog\b[^>]*id="cleanupModal"[^>]*aria-labelledby="cleanupModalTitle"/);
+    assert.doesNotMatch(html, /<dialog\b[^>]*id="cleanupModal"[^>]*(?:role=|aria-modal)/);
+    assert.match(html, /id="cleanupFileList"[^>]*role="group"/);
+    assert.match(html, /id="keepFilesBtn"[^>]*\bautofocus\b/);
+    assert.match(rendererScript, /function buildCleanupItems/);
+    assert.match(rendererScript, /modal\.showModal\(\)/);
+    assert.match(rendererScript, /deleteBtn\.disabled\s*=\s*!checkboxes\.some/);
+    assert.match(css, /dialog\.cleanup-dialog\[open\]\s*\{/);
+    assert.match(css, /dialog\.cleanup-dialog::backdrop\s*\{/);
+    assert.match(css, /accent-color:\s*var\(--accent-teal\)/);
+});
+
 
 
 

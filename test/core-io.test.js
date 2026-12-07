@@ -8,7 +8,7 @@ import { attachLineStreamFilters } from '../src/core/log-filter.ts';
 import { findHardsubSourceFiles, findMatchingThumbnail } from '../src/core/media-files.ts';
 import { buildFfmpegHardsubArgs, buildFfmpegReEncodeArgs, runFfmpegWithCodecFallback } from '../src/core/ffmpeg.ts';
 import { taskManager } from '../src/core/task-manager.ts';
-import { cancelCurrentTask, listSubtitles, runYtDlp } from '../src/core/tools.ts';
+import { cancelCurrentTask, deleteTemporaryFiles, downloadWithHardsub, listSubtitles, reEncodeToMp4, runYtDlp } from '../src/core/tools.ts';
 
 async function makeFolder(files) {
     const dir = await fs.mkdtemp(join(tmpdir(), 'ytdl-core-io-test-'));
@@ -276,4 +276,83 @@ test('hardsub retries a VideoToolbox failure with software and keeps the audio f
     assert.equal(progress.filter((line) => line.includes('VideoToolbox failed')).length, 1);
     assert.ok(progress.some((line) => line.includes('50.0%')));
     await assert.rejects(fs.access(outputPath), { code: 'ENOENT' });
+});
+
+// ---------- cleanup ownership ----------
+
+test('reEncodeToMp4 separates newly created sidecars from preExisting inputs and allows selective deletion', async (t) => {
+    const folder = await makeFolder({ 'clip.webm': new Date(), 'clip.jpg': new Date() });
+    const binDir = await fs.mkdtemp(join(tmpdir(), 'ytdl-reencode-bin-'));
+    const oldPath = process.env.PATH;
+    t.after(async () => {
+        process.env.PATH = oldPath;
+        await fs.rm(folder, { recursive: true, force: true });
+        await fs.rm(binDir, { recursive: true, force: true });
+    });
+
+    if (process.platform === 'win32') return;
+    await fs.writeFile(join(binDir, 'ffmpeg'), '#!/bin/sh\nout=""\nfor a in "$@"; do out="$a"; done\nprintf "mp4" > "$out"\n', { mode: 0o755 });
+    process.env.PATH = `${binDir}:${oldPath}`;
+
+    const res = await reEncodeToMp4(folder, 'clip.webm', () => {}, { preExisting: new Set(['clip.webm']) });
+    assert.equal(res.success, true, res.error);
+    assert.deepEqual(res.tmpFiles, [join(folder, 'clip.jpg')]);
+    assert.deepEqual(res.existingFiles, [join(folder, 'clip.webm')]);
+
+    // Delete only the selected thumbnail, keeping the pre-existing video intact.
+    await deleteTemporaryFiles(res.tmpFiles);
+    await assert.rejects(fs.access(join(folder, 'clip.jpg')), { code: 'ENOENT' });
+    assert.equal(await fs.readFile(join(folder, 'clip.webm'), 'utf8'), 'x');
+
+    // Pre-existing files offered in existingFiles can still be deleted when explicitly checked.
+    await deleteTemporaryFiles(res.existingFiles);
+    await assert.rejects(fs.access(join(folder, 'clip.webm')), { code: 'ENOENT' });
+});
+
+test('downloadWithHardsub classifies newly downloaded vs pre-existing files cleanly', {
+    skip: process.platform === 'win32' ? 'uses shell-script tool stand-ins' : false
+}, async (t) => {
+    const folder = await makeFolder({ 'Talk.mp4': new Date() });
+    const binDir = await fs.mkdtemp(join(tmpdir(), 'ytdl-hardsub-bin-'));
+    const oldPath = process.env.PATH;
+    t.after(async () => {
+        process.env.PATH = oldPath;
+        await fs.rm(folder, { recursive: true, force: true });
+        await fs.rm(binDir, { recursive: true, force: true });
+    });
+
+    await fs.writeFile(join(binDir, 'yt-dlp'), `#!/bin/sh
+printf 'WEBVTT\n\n00:00:00.000 --> 00:00:01.000\nHi\n' > "${folder}/Talk.en.vtt"
+printf 'jpg' > "${folder}/Talk.jpg"
+`, { mode: 0o755 });
+    await fs.writeFile(join(binDir, 'ffprobe'), '#!/bin/sh\nprintf \'{"streams":[{"width":1280,"height":720}]}\'\n', { mode: 0o755 });
+    await fs.writeFile(join(binDir, 'ffmpeg'), `#!/bin/sh
+if [ "$1" = "-filters" ]; then
+  printf ' .. subtitles V->V Render text subtitles\n'
+  exit 0
+fi
+out=""
+for a in "$@"; do out="$a"; done
+printf 'hardsub' > "$out"
+`, { mode: 0o755 });
+
+    process.env.PATH = `${binDir}:${oldPath}`;
+    const res = await downloadWithHardsub({
+        url: 'https://example.test/video',
+        downloadFolder: folder,
+        subtitleLang: 'en',
+        subtitleType: 'manual',
+        codec: 'h264',
+        subtitlePosition: 'bottom'
+    });
+
+    assert.equal(res.success, true, res.error);
+    assert.deepEqual(new Set(res.tmpFiles), new Set([join(folder, 'Talk.en.vtt'), join(folder, 'Talk.jpg')]));
+    assert.deepEqual(res.existingFiles, [join(folder, 'Talk.mp4')]);
+
+    // Selective deletion removes only chosen files while leaving Talk.mp4 untouched.
+    await deleteTemporaryFiles([join(folder, 'Talk.en.vtt')]);
+    await assert.rejects(fs.access(join(folder, 'Talk.en.vtt')), { code: 'ENOENT' });
+    assert.equal(await fs.readFile(join(folder, 'Talk.jpg'), 'utf8'), 'jpg');
+    assert.equal(await fs.readFile(join(folder, 'Talk.mp4'), 'utf8'), 'x');
 });

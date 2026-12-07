@@ -6,7 +6,7 @@ import updaterPackage from 'electron-updater';
 import { fileURLToPath, pathToFileURL } from 'url';
 import { dirname, join } from 'path';
 import { readFileSync, existsSync } from 'fs';
-import { mkdir, stat } from 'fs/promises';
+import { mkdir, readdir, stat } from 'fs/promises';
 
 import { AppUpdateService, MAC_UPDATE_COMMAND } from './update.ts';
 import { checkSystemDependencies } from './dependencies.ts';
@@ -57,7 +57,13 @@ const FIRST_RUN_SETTINGS = { aiMode: 'ai' };
 let settingsStore: SettingsStore | null = null;
 let deletingLocalData = false;
 let activeProfileOperations = 0;
+let lastDownloadPreExisting: { folder: string; names: Set<string> } | null = null;
 const CLEANUP_BUSY = 'Wait for the current activity to finish and try again.';
+
+function downloadFolderArg(args: string[]): string | null {
+    const index = args.indexOf('-P');
+    return index >= 0 && index + 1 < args.length ? args[index + 1] : null;
+}
 
 // Created lazily because app.getPath('userData') is only reliable once Electron is set up.
 function getSettingsStore() {
@@ -263,7 +269,7 @@ async function checkForUpdatesOnLaunch(win: BrowserWindow) {
         message: t('updateVersionAvailable', { version: update.version }),
         detail:
             [t('installedVersion', { version: update.currentVersion }),
-                t('homebrewUpdate', { command: MAC_UPDATE_COMMAND }), notes].filter(Boolean).join('\n\n')
+            t('homebrewUpdate', { command: MAC_UPDATE_COMMAND }), notes].filter(Boolean).join('\n\n')
     });
 
     if (response === 0) {
@@ -367,12 +373,24 @@ handle('choose-folder', async (event) => {
 handle('get-format-info', async (_event, args) => getFormatInfo(args));
 
 // IPC handler for running yt-dlp commands
-handle('run-command', async (event, args) => runYtDlp(args, progressReporter(event)));
+handle('run-command', async (event, args) => {
+    lastDownloadPreExisting = null;
+    const folder = args.includes('--skip-download') ? null : downloadFolderArg(args);
+    const snapshot = folder ? new Set(await readdir(folder).catch(() => [] as string[])) : null;
+    const result = await runYtDlp(args, progressReporter(event));
+    if (folder && snapshot && result.success) {
+        lastDownloadPreExisting = { folder, names: snapshot };
+    }
+    return result;
+});
 
 // IPC handler for re-encoding videos to MP4 with H.264 and AAC
-handle('re-encode-to-mp4', async (event, downloadFolder, videoId) =>
-    reEncodeToMp4(downloadFolder, videoId, progressReporter(event))
-);
+handle('re-encode-to-mp4', async (event, downloadFolder, videoId) => {
+    const snapshot = lastDownloadPreExisting;
+    lastDownloadPreExisting = null;
+    const preExisting = snapshot?.folder === downloadFolder ? snapshot.names : undefined;
+    return reEncodeToMp4(downloadFolder, videoId, progressReporter(event), { preExisting });
+});
 
 // IPC handler for opening external links (http(s) and the macOS privacy settings pane only)
 handle('open-external', async (_event, url) => {
@@ -493,9 +511,10 @@ handle('delete-local-data', async (event) => {
 handle('list-subtitles', async (_event, url, browser, proxy) => listSubtitles(url, browser, proxy));
 
 // IPC handler for downloading video with hardcoded subtitles
-handle('download-with-hardsub', async (event, options) =>
-    downloadWithHardsub(options, progressReporter(event))
-);
+handle('download-with-hardsub', async (event, options) => {
+    lastDownloadPreExisting = null;
+    return downloadWithHardsub(options, progressReporter(event));
+});
 
 handle('delete-temporary-files', async (_event, paths) => deleteTemporaryFiles(paths));
 

@@ -4,7 +4,7 @@
 // instead of an Electron IPC event. This lets the classic UI (via IPC handlers in main.ts)
 // and any future caller (e.g. an LLM agent) share exactly the same implementation.
 import { getScratchDirectory, spawnYtDlp } from './local-data.ts';
-import { join, parse } from 'path';
+import { basename, join, parse } from 'path';
 import { promises as fs } from 'fs';
 import { checkFfmpegSubtitlesSupport, findExecutable } from '../dependencies.ts';
 import { taskManager } from './task-manager.ts';
@@ -30,7 +30,11 @@ export type MediaOperationResult =
     | { success: false; cancelled: true; error: string };
 
 type DownloadResult = MediaOperationResult & { code: number | null; output: string; error: string };
-export type ConversionResult = MediaOperationResult & { message: string; tmpFiles: string[] };
+export type ConversionResult = MediaOperationResult & {
+    message: string;
+    tmpFiles: string[];
+    existingFiles?: string[];
+};
 
 type AudioExtractionResult =
     | (Extract<MediaOperationResult, { success: true }> & { message: string; file: string; saved_path: string })
@@ -360,7 +364,12 @@ export function listSubtitles(url: string, browser?: string, proxy?: string, { f
 }
 
 /** Re-encode a downloaded video in `downloadFolder` to MP4 (H.264/AAC). */
-export async function reEncodeToMp4(downloadFolder: string, videoId: string, onProgress: Progress = noop): Promise<ConversionResult> {
+export async function reEncodeToMp4(
+    downloadFolder: string,
+    videoId: string,
+    onProgress: Progress = noop,
+    options: { preExisting?: ReadonlySet<string> } = {}
+): Promise<ConversionResult> {
     logger.info('Re-encoding video in folder:', downloadFolder, 'for video ID:', videoId);
 
     let task;
@@ -419,15 +428,22 @@ export async function reEncodeToMp4(downloadFolder: string, videoId: string, onP
             await fs.rename(outputPath, finalPath);
             logger.info(`Successfully re-encoded: ${file} to ${finalPath}`);
 
-            const tmpFiles = [];
-            if (filePath !== finalPath) tmpFiles.push(filePath);
-            if (thumbnailPath && thumbnailPath !== finalPath) tmpFiles.push(thumbnailPath);
+            const tmpFiles: string[] = [];
+            const existingFiles: string[] = [];
+            const preExisting = options.preExisting;
+            for (const candidate of [filePath, thumbnailPath]) {
+                if (!candidate || candidate === finalPath) continue;
+                if (preExisting?.has(basename(candidate))) existingFiles.push(candidate);
+                else tmpFiles.push(candidate);
+            }
 
+            offerTempFiles([...tmpFiles, ...existingFiles]);
             return {
                 success: true,
                 cancelled: false,
                 message: `Re-encoding completed successfully. Saved as: ${filename}.mp4`,
-                tmpFiles: offerTempFiles(tmpFiles)
+                tmpFiles,
+                existingFiles
             };
         } else {
             try { await fs.unlink(outputPath); } catch { /* ignore */ }
@@ -636,6 +652,8 @@ export async function downloadWithHardsub(options: HardsubOptions, onProgress: P
     });
 
     try {
+        const preExisting = new Set(await fs.readdir(downloadFolder).catch(() => [] as string[]));
+
         // Step 1: Download video with subtitle (highest quality available)
         const manifestFile = join(getScratchDirectory(), `ytdl-sub-${Date.now()}-${Math.random().toString(36).slice(2, 7)}.txt`);
         const subsFlag = subtitleType === 'manual' ? '--write-subs' : '--write-auto-subs';
@@ -770,16 +788,21 @@ export async function downloadWithHardsub(options: HardsubOptions, onProgress: P
             await fs.rename(outputPath, finalPath);
 
             logger.info(`Successfully created hardsub video: ${finalPath}`);
-            const tmpFiles = [];
-            if (videoPath !== finalPath) tmpFiles.push(videoPath);
-            if (subtitlePath && subtitlePath !== finalPath) tmpFiles.push(subtitlePath);
-            if (thumbnailPath && thumbnailPath !== finalPath) tmpFiles.push(thumbnailPath);
+            const tmpFiles: string[] = [];
+            const existingFiles: string[] = [];
+            for (const candidate of [videoPath, subtitlePath, thumbnailPath]) {
+                if (!candidate || candidate === finalPath) continue;
+                if (preExisting.has(basename(candidate))) existingFiles.push(candidate);
+                else tmpFiles.push(candidate);
+            }
 
+            offerTempFiles([...tmpFiles, ...existingFiles]);
             return {
                 success: true,
                 cancelled: false,
                 message: `Hardsub completed! Saved as: ${videoName}${codecSuffix}.mp4`,
-                tmpFiles: offerTempFiles(tmpFiles)
+                tmpFiles,
+                existingFiles
             };
         } else {
             try { await fs.unlink(outputPath); } catch { /* ignore */ }
