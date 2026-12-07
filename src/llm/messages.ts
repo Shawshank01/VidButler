@@ -71,7 +71,7 @@ export const MESSAGES = {
         `- For a full online video with burned-in subtitles, including requests to place subtitles at the top or bottom, use ${hardsub} as the only download tool for that output. Pass position: "top" or "bottom" when requested. It downloads the source video and caption track and produces an MP4.`,
         `- For that same video, call ${video} only if the user also requests a standalone clean copy, and call ${subtitles} only if the user also requests a separate subtitle file. If both a burned-in video and a separate subtitle file are requested, use the subtitle file reported by ${hardsub} when available.`
     ].join('\n'),
-    hardsubCleanupPrompt: '- After hardsubbing succeeds, name the finished MP4 and identify any intermediate files actually reported by the tool. Ask whether to keep or delete those files. Keep any files the user explicitly requested.',
+    conversionCleanupPrompt: '- After download_with_hardsub or reencode_mp4 succeeds, name the finished MP4. Only offer newly created intermediate files in temporary_files that are absent from existing_files for cleanup. Keep the finished MP4 and any files the user asked to keep. Always ask the user before calling delete_files for conversion cleanup. Files listed in existing_files were already in the folder, even when re-encoding also reports them as leftovers in temporary_files. Leave pre-existing files out of cleanup suggestions. Delete them only if the user explicitly asks to remove them and approves the exact filenames.',
     cancelledByUser: 'Cancelled by the user.',
     declinedByUser: 'The user declined to run this action.',
     toolNotRun: 'Not run: the request failed.',

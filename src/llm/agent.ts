@@ -10,7 +10,7 @@ import { MESSAGES } from './messages.ts';
 import { isForeignUrl } from './provenance.ts';
 import { PROVIDER_TYPES } from './providers/index.ts';
 import { writeTranscriptNotes } from './transcript-summary.ts';
-import { normalizeToolArgs } from './agent-tool-args.ts';
+import { deletesConversionFiles, normalizeToolArgs } from './agent-tool-args.ts';
 import { providerHistory } from './conversation.ts';
 import type { AgentEvent, ChatMessage, ChatProvider, ConfirmationRequest, RetryInfo, ToolCall } from './types.js';
 import type { ToolContext } from './tool-registry.ts';
@@ -304,7 +304,8 @@ async function executeToolCall(
     const { risk, reason } = assessRisk(tool, args, history, translateUi);
     const description = safeDescribe(tool, args, translateUi);
 
-    if (needsConfirmation(confirmMode, risk) || call.name === TOOL_NAMES.deleteFiles && !explicitFiles) {
+    const cleanup = call.name === TOOL_NAMES.deleteFiles && (!explicitFiles || deletesConversionFiles(history, args.files));
+    if (needsConfirmation(confirmMode, risk) || cleanup) {
         const approved = await askConfirmation(confirm, {
             id: call.id, name: tool.name, args, description, risk, reason
         });

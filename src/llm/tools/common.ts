@@ -161,12 +161,13 @@ export async function withDownloadStage<T>(folder: string, run: (stage: string) 
 
 /** Result of an ffmpeg-based operation (hardsub, re-encode). */
 export function mediaOutcome(res: ConversionResult) {
+    const file = res.file ? basename(res.file) : undefined;
+    const inputNames = (paths: string[]) => [...new Set(paths.map((path) => basename(path)))].filter((name) => name !== file);
     return outcome(res, {
         message: res.message,
-        ...(res.file ? { files: [res.file] } : {}),
-        // The classic UI asks the user before deleting these; the agent must do the same
-        // (via the confirmed delete_files tool) instead of deleting automatically.
-        temporary_files: (res.tmpFiles || []).map((p) => basename(p))
+        ...(file ? { file, files: [file] } : {}),
+        temporary_files: inputNames(res.tmpFiles),
+        existing_files: inputNames(res.existingFiles ?? [])
     });
 }
 

@@ -9,6 +9,26 @@ function asArguments(value: unknown): ToolArguments | undefined {
     return value && typeof value === 'object' ? value as ToolArguments : undefined;
 }
 
+function conversionResult(message: ChatMessage) {
+    if (message.role !== 'tool' || typeof message.result === 'string' || !message.result.ok) return undefined;
+    if (message.name === TOOL_NAMES.downloadWithHardsub || message.name === TOOL_NAMES.reencodeMp4) return message.result;
+    return undefined;
+}
+
+function fileNames(value: unknown): string[] {
+    return Array.isArray(value) ? value.filter((name): name is string => typeof name === 'string') : [];
+}
+
+export function deletesConversionFiles(history: ChatMessage[], selection: unknown) {
+    const files = fileNames(selection);
+    return history.some((message) => {
+        const result = conversionResult(message);
+        if (!result) return false;
+        const names = [result.file, ...fileNames(result.files), ...fileNames(result.temporary_files), ...fileNames(result.existing_files)];
+        return files.some((file) => names.includes(file));
+    });
+}
+
 function parseVideoHeight(value: string) {
     const token = value.toLowerCase().trim();
     if (token === '2k' || token === 'qhd') return 1440;
@@ -227,7 +247,7 @@ export async function normalizeToolArgs(call: ToolCall, tool: Tool, history: Cha
         if (!Array.isArray(args.files) || args.files.length === 0) {
             const lastUser = history.findLast((m) => m.role === 'user');
             const userText = lastUser?.text || '';
-            const isAll = /\b(all|everything|all files|clean up)\b/i.test(userText);
+            const isAll = /\b(?:delete|remove|clean up)\s+(?:all|everything)\b/i.test(userText);
 
             // 1. Check recent list_downloads result in history
             let filesFromHistory: string[] = [];
@@ -241,19 +261,15 @@ export async function normalizeToolArgs(call: ToolCall, tool: Tool, history: Cha
                 }
             }
 
-            // Check if there are temporary files reported by a recent hardsub / re-encode in history
-            let tempFilesFromHistory: unknown[] = [];
-            for (let i = history.length - 1; i >= 0; i--) {
-                const msg = history[i];
-                if (msg.role === 'tool' && typeof msg.result !== 'string' && Array.isArray(msg.result?.temporary_files) && msg.result.temporary_files.length > 0) {
-                    tempFilesFromHistory = msg.result.temporary_files;
-                    break;
-                }
-            }
             const isTemp = /\b(?:delete|remove|clean up|yes)\b.*\b(?:temp|temporary|intermediate)\b/i.test(userText);
 
-            if (isTemp && tempFilesFromHistory.length > 0) {
-                args.files = tempFilesFromHistory;
+            if (isTemp) {
+                const message = history.findLast((entry) => conversionResult(entry) !== undefined);
+                const result = message && conversionResult(message);
+                if (result) {
+                    const keep = [result.file, ...fileNames(result.files), ...fileNames(result.existing_files)];
+                    args.files = fileNames(result.temporary_files).filter((file) => !keep.includes(file)).slice(0, MAX_DELETE_FILES);
+                }
             } else if (isAll && filesFromHistory.length > 0) {
                 args.files = filesFromHistory.slice(0, MAX_DELETE_FILES);
             }

@@ -92,11 +92,12 @@ export const mediaTools = [
                 }, progressOf(ctx));
                 if (!res.success || !res.file) return mediaOutcome(res);
                 const temporary = res.tmpFiles.map((file) => basename(file));
-                const saved = await publishFiles(stage, folder, [res.file, ...temporary], ctx.signal);
-                return {
-                    ...mediaOutcome(res), files: [res.file], existing_files: saved.existing_files,
-                    temporary_files: temporary.filter((name) => !saved.existing_files.includes(name))
-                };
+                const preExisting = (res.existingFiles ?? []).map((file) => basename(file));
+                const saved = await publishFiles(stage, folder, [res.file, ...temporary, ...preExisting], ctx.signal);
+                const existing = new Set([...preExisting, ...saved.existing_files]);
+                return mediaOutcome({
+                    ...res, existingFiles: [...existing], tmpFiles: temporary.filter((name) => !existing.has(name))
+                });
             });
         }
     }),
@@ -125,7 +126,9 @@ export const mediaTools = [
                 };
             }
             const file = validateFileHint(fileHint);
-            return mediaOutcome(await reEncodeToMp4(folder, file, progressOf(ctx), { protectExisting: true, signal: ctx.signal }));
+            const result = await reEncodeToMp4(folder, file, progressOf(ctx), { protectExisting: true, signal: ctx.signal });
+            // Report retained inputs as leftovers while keeping their pre-existing ownership.
+            return mediaOutcome({ ...result, tmpFiles: [...result.tmpFiles, ...(result.existingFiles ?? [])] });
         }
     }),
     defineTool({

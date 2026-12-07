@@ -187,10 +187,10 @@ test('TOOL_NAMES and the registered tools are the same set', async () => {
     assert.deepEqual([...TOOLS.map((t) => t.name)].sort(), Object.values(TOOL_NAMES).sort());
 });
 
-test('the system prompt only mentions tools and parameters that exist', async () => {
+test('the system prompt only mentions known tools, parameters and result fields', async () => {
     const { getToolDeclarations } = await import('../src/llm/tool-registry.ts');
     const { buildSystemPrompt } = await import('../src/llm/prompt.ts');
-    const known = new Set();
+    const known = new Set(['temporary_files', 'existing_files']);
     for (const decl of getToolDeclarations()) {
         known.add(decl.name);
         for (const param of Object.keys(decl.parameters.properties)) known.add(param);
@@ -198,7 +198,7 @@ test('the system prompt only mentions tools and parameters that exist', async ()
     const prompt = buildSystemPrompt({ downloadFolder: '/x', browser: 'chrome', proxyEnabled: true, platform: 'darwin' });
     const snakeCase = prompt.match(/\b[a-z]+(?:_[a-z]+)+\b/g) || [];
     assert.ok(snakeCase.length > 0);
-    for (const word of snakeCase) assert.ok(known.has(word), `prompt mentions unknown tool or parameter "${word}"`);
+    for (const word of snakeCase) assert.ok(known.has(word), `prompt mentions unknown tool, parameter or result field "${word}"`);
 });
 
 test('the system prompt directs the assistant to decline non-media requests before using tools', async () => {
@@ -227,6 +227,17 @@ test('hardsub instructions use one download tool for a video with subtitles at t
 
     const declaration = getToolDeclarations().find((tool) => tool.name === 'download_with_hardsub');
     assert.match(declaration.description, /Download the source video and selected subtitle track together/);
+});
+
+test('conversion cleanup asks first and treats pre-existing files as originals', async () => {
+    const { buildSystemPrompt } = await import('../src/llm/prompt.ts');
+    const prompt = buildSystemPrompt();
+    assert.match(prompt, /After download_with_hardsub or reencode_mp4 succeeds, name the finished MP4/);
+    assert.match(prompt, /temporary_files that are absent from existing_files for cleanup/);
+    assert.match(prompt, /Keep the finished MP4 and any files the user asked to keep/);
+    assert.match(prompt, /Always ask the user before calling delete_files for conversion cleanup/);
+    assert.match(prompt, /Leave pre-existing files out of cleanup suggestions/);
+    assert.match(prompt, /only if the user explicitly asks to remove them and approves the exact filenames/);
 });
 
 // ---------- security ----------

@@ -867,7 +867,9 @@ test('delete_files recovers temporary files after hardsub completion when user a
             result: {
                 ok: true,
                 message: 'Hardsub completed! Saved as: video_H264.mp4',
-                temporary_files: ['video.mp4', 'video.zh.vtt', 'video.jpg']
+                files: ['video_H264.mp4'],
+                temporary_files: ['video.mp4', 'video.zh.vtt', 'video.jpg'],
+                existing_files: ['video.mp4']
             }
         },
         {
@@ -890,8 +892,114 @@ test('delete_files recovers temporary files after hardsub completion when user a
     });
 
     assert.equal(requests.length, 1);
-    assert.deepEqual(requests[0].args.files, ['video.mp4', 'video.zh.vtt', 'video.jpg']);
-    assert.equal(requests[0].description, 'Delete 3 file(s): video.mp4, video.zh.vtt, video.jpg');
+    assert.deepEqual(requests[0].args.files, ['video.zh.vtt', 'video.jpg']);
+    assert.equal(requests[0].description, 'Delete 2 file(s): video.zh.vtt, video.jpg');
+});
+
+test('default cleanup uses the latest conversion and excludes retained originals', async (t) => {
+    const folder = await makeFolder({ 'previous.vtt': 'earlier work', 'original.mkv': 'source' });
+    t.after(() => fs.rm(folder, { recursive: true, force: true }));
+    const history = [
+        { role: 'tool', name: 'download_with_hardsub', result: { ok: true, temporary_files: ['previous.vtt'], existing_files: [] } },
+        { role: 'tool', name: 'reencode_mp4', result: { ok: true, files: ['output.mp4'], temporary_files: ['original.mkv'], existing_files: ['original.mkv'] } }
+    ];
+    const requests = [];
+    const provider = scriptedProvider([{ toolCalls: [call('delete_files', {})] }, { text: 'Keep both files.' }]);
+    await runAgent({ provider, system: 's', history, ctx: { downloadFolder: folder }, userText: 'Clean up the temporary files',
+        confirm: async (request) => { requests.push(request); return true; } });
+    assert.deepEqual(requests, []);
+    assert.deepEqual((await fs.readdir(folder)).sort(), ['original.mkv', 'previous.vtt']);
+});
+
+test('conversion cleanup requires approval even in never mode', async (t) => {
+    const folder = await makeFolder({ 'new.vtt': 'captions' });
+    t.after(() => fs.rm(folder, { recursive: true, force: true }));
+    const history = [{ role: 'tool', name: 'download_with_hardsub', result: { ok: true, temporary_files: ['new.vtt'], existing_files: [] } }];
+    const requests = [];
+    const provider = scriptedProvider([{ toolCalls: [call('delete_files', { files: ['new.vtt'] })] }, { text: 'Kept the file.' }]);
+    await runAgent({ provider, system: 's', history, ctx: { downloadFolder: folder }, userText: 'Delete new.vtt', confirmMode: 'never',
+        confirm: async (request) => { requests.push(request); return false; } });
+    assert.deepEqual(requests.map((request) => request.args.files), [['new.vtt']]);
+    assert.equal(await fs.readFile(join(folder, 'new.vtt'), 'utf8'), 'captions');
+});
+
+async function installConversionFixtures(t) {
+    const bin = await fs.mkdtemp(join(tmpdir(), 'vidbutler-conversion-tools-'));
+    const oldPath = process.env.PATH;
+    t.after(async () => {
+        process.env.PATH = oldPath;
+        await fs.rm(bin, { recursive: true, force: true });
+    });
+    const scripts = {
+        'yt-dlp': `case " $* " in
+  *' -j '*) printf '%s\\n' '{"subtitles":{"en":[{"name":"English"}]}}'; exit ;;
+esac
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    -P) stage="$2"; shift 2 ;;
+    --print-to-file) report="$3"; shift 3 ;;
+    *) shift ;;
+  esac
+done
+test -n "$stage" && test -n "$report" || exit 1
+printf 'source' > "$stage/Talk.mp4"
+printf 'WEBVTT\\n' > "$stage/Talk.en.vtt"
+printf 'cover' > "$stage/Talk.jpg"
+printf '%s\\n' "$stage/Talk.mp4" > "$report"`,
+        ffprobe: `printf '%s\\n' '{"streams":[{"codec_type":"video","width":640,"height":480}]}'`,
+        ffmpeg: `case " $* " in
+  *' -filters '*) printf ' .. subtitles V->V Render text subtitles\\n'; exit ;;
+esac
+for output do :; done
+printf 'encoded' > "$output"`
+    };
+    for (const [tool, script] of Object.entries(scripts)) {
+        await fs.writeFile(join(bin, tool), '#!/bin/sh\n' + script + '\n', { mode: 0o755 });
+    }
+    process.env.PATH = `${bin}:${oldPath}`;
+}
+
+test('AI hardsub separates the finished MP4, new intermediates and reused files', {
+    skip: process.platform === 'win32' ? 'uses shell-script stand-ins for the media tools' : false
+}, async (t) => {
+    await installConversionFixtures(t);
+    for (const [label, codec, preExisting, temporary, existing] of [
+        ['fresh', 'h264', {}, ['Talk.en.vtt', 'Talk.jpg', 'Talk.mp4'], []],
+        ['partial', 'h264', { 'Talk.mp4': 'source' }, ['Talk.en.vtt', 'Talk.jpg'], ['Talk.mp4']],
+        ['full including output', 'hevc', { 'Talk.mp4': 'source', 'Talk.en.vtt': 'WEBVTT\n', 'Talk.jpg': 'cover', 'Talk_HEVC.mp4': 'encoded' }, [], ['Talk.en.vtt', 'Talk.jpg', 'Talk.mp4']]
+    ]) {
+        await t.test(label, async (t) => {
+            const folder = await makeFolder(preExisting);
+            t.after(() => fs.rm(folder, { recursive: true, force: true }));
+            const result = await getTool('download_with_hardsub').run({ url: 'https://example.test/video', lang: 'en', codec }, { downloadFolder: folder });
+            const final = `Talk_${codec.toUpperCase()}.mp4`;
+            assert.equal(result.ok, true, result.error);
+            assert.equal(result.file, final);
+            assert.deepEqual(result.files, [final]);
+            assert.deepEqual(result.temporary_files.sort(), temporary);
+            assert.deepEqual(result.existing_files.sort(), existing);
+            for (const [name, content] of Object.entries(preExisting)) assert.equal(await fs.readFile(join(folder, name), 'utf8'), content);
+        });
+    }
+});
+
+test('AI re-encode reports retained source and cover while excluding the in-place output', {
+    skip: process.platform === 'win32' ? 'uses shell-script stand-ins for the media tools' : false
+}, async (t) => {
+    await installConversionFixtures(t);
+    for (const source of ['clip.mkv', 'clip.mp4']) {
+        await t.test(source, async (t) => {
+            const folder = await makeFolder({ [source]: 'source', 'clip.jpg': 'cover' });
+            t.after(() => fs.rm(folder, { recursive: true, force: true }));
+            const result = await getTool('reencode_mp4').run({ file: source }, { downloadFolder: folder });
+            const leftovers = source === 'clip.mp4' ? ['clip.jpg'] : ['clip.mkv', 'clip.jpg'];
+            assert.equal(result.ok, true, result.error);
+            assert.deepEqual(result.files, ['clip.mp4']);
+            assert.deepEqual(result.temporary_files, leftovers);
+            assert.deepEqual(result.existing_files, leftovers);
+            assert.equal(await fs.readFile(join(folder, 'clip.mp4'), 'utf8'), 'encoded');
+        });
+    }
 });
 
 test('download_with_hardsub normalizes aliases and user prompt (reproduces user scenario)', async () => {
