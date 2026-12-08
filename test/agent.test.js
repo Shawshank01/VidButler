@@ -972,6 +972,9 @@ printf '%s\\n' "$stage/Talk.mp4" > "$report"`,
         ffprobe: `printf '%s\\n' '{"streams":[{"codec_type":"video","width":640,"height":480}]}'`,
         ffmpeg: `case " $* " in
   *' -filters '*) printf ' .. subtitles V->V Render text subtitles\\n'; exit ;;
+  *' subtitles='*)
+    while [ "$#" -gt 1 ] && [ "$1" != -i ]; do shift; done
+    test "$1" = -i && test "$(cat "$2")" = source || exit 1 ;;
 esac
 for output do :; done
 printf 'encoded' > "$output"`
@@ -989,6 +992,8 @@ test('AI hardsub separates the finished MP4, new intermediates and reused files'
     for (const [label, codec, preExisting, temporary, existing] of [
         ['fresh', 'h264', {}, ['Talk.en.vtt', 'Talk.jpg', 'Talk.mp4'], []],
         ['partial', 'h264', { 'Talk.mp4': 'source' }, ['Talk.en.vtt', 'Talk.jpg'], ['Talk.mp4']],
+        ['different video and cover', 'h264', { 'Talk.mp4': 'older-720p', 'Talk.jpg': 'old-cover' }, ['Talk.en.vtt'], ['Talk.jpg', 'Talk.mp4']],
+        ['different video, captions and cover', 'h264', { 'Talk.mp4': 'older-720p', 'Talk.en.vtt': 'edited captions', 'Talk.jpg': 'old-cover' }, [], ['Talk.en.vtt', 'Talk.jpg', 'Talk.mp4']],
         ['full including output', 'hevc', { 'Talk.mp4': 'source', 'Talk.en.vtt': 'WEBVTT\n', 'Talk.jpg': 'cover', 'Talk_HEVC.mp4': 'encoded' }, [], ['Talk.en.vtt', 'Talk.jpg', 'Talk.mp4']]
     ]) {
         await t.test(label, async (t) => {
@@ -1001,42 +1006,26 @@ test('AI hardsub separates the finished MP4, new intermediates and reused files'
             assert.deepEqual(result.files, [final]);
             assert.deepEqual(result.temporary_files.sort(), temporary);
             assert.deepEqual(result.existing_files.sort(), existing);
+            assert.equal(await fs.readFile(join(folder, final), 'utf8'), 'encoded');
+            assert.deepEqual((await fs.readdir(folder)).sort(), [final, ...temporary, ...existing].sort());
             for (const [name, content] of Object.entries(preExisting)) assert.equal(await fs.readFile(join(folder, name), 'utf8'), content);
         });
     }
 });
 
-test('AI hardsub keeps different local inputs and saves the fresh copies under available names', {
+test('AI hardsub preserves a different finished MP4 and leaves the folder untouched', {
     skip: process.platform === 'win32' ? 'uses shell-script stand-ins for the media tools' : false
 }, async (t) => {
     await installConversionFixtures(t);
-    const originals = { 'Talk.mp4': 'local video', 'Talk.en.vtt': 'edited captions', 'Talk.jpg': 'local cover', 'Talk (2).jpg': 'other cover' };
-    const folder = await makeFolder(originals);
+    const output = 'Talk_H264.mp4';
+    const folder = await makeFolder({ [output]: 'prior output', 'Talk.mp4': 'older-720p' });
     t.after(() => fs.rm(folder, { recursive: true, force: true }));
     const tool = getTool('download_with_hardsub');
-    const args = { url: 'https://example.test/video', lang: 'en' };
-    const result = await tool.run(args, { downloadFolder: folder });
-    const output = 'Talk_H264.mp4';
-    const fresh = { 'Talk (2).mp4': 'source', 'Talk (2).en.vtt': 'WEBVTT\n', 'Talk (3).jpg': 'cover' };
-    assert.equal(result.ok, true, result.error);
-    assert.deepEqual(result.files, [output]);
-    assert.deepEqual(result.temporary_files.sort(), Object.keys(fresh).sort());
-    assert.deepEqual(result.existing_files, []);
-    for (const [name, contents] of Object.entries({ ...originals, ...fresh, [output]: 'encoded' })) {
-        assert.equal(await fs.readFile(join(folder, name), 'utf8'), contents);
-    }
-
-    const repeated = await tool.run(args, { downloadFolder: folder });
-    assert.equal(repeated.ok, true, repeated.error);
-    assert.deepEqual(repeated.files, [output]);
-    assert.deepEqual(repeated.temporary_files, []);
-    assert.deepEqual(repeated.existing_files.sort(), Object.keys(fresh).sort());
-
-    await fs.writeFile(join(folder, output), 'prior output');
-    const before = (await fs.readdir(folder)).sort();
-    await assert.rejects(tool.run(args, { downloadFolder: folder }), { message: destinationConflict });
-    assert.deepEqual((await fs.readdir(folder)).sort(), before);
+    await assert.rejects(tool.run({ url: 'https://example.test/video', lang: 'en' }, { downloadFolder: folder }),
+        { message: destinationConflict });
+    assert.deepEqual((await fs.readdir(folder)).sort(), ['Talk.mp4', output]);
     assert.equal(await fs.readFile(join(folder, output), 'utf8'), 'prior output');
+    assert.equal(await fs.readFile(join(folder, 'Talk.mp4'), 'utf8'), 'older-720p');
 });
 
 test('AI re-encode reports retained source and cover while excluding the in-place output', {

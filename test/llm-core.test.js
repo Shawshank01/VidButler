@@ -223,7 +223,8 @@ test('hardsub instructions use one download tool for a video with subtitles at t
     assert.match(prompt, /Pass position: "top" or "bottom" when requested/);
     assert.match(prompt, /call download_video only if the user also requests a standalone clean copy/);
     assert.match(prompt, /call download_subtitles only if the user also requests a separate subtitle file/);
-    assert.match(prompt, /use the subtitle file reported by download_with_hardsub when available/);
+    assert.match(prompt, /use the subtitle file reported by download_with_hardsub when available in temporary_files/);
+    assert.match(prompt, /An existing_files entry may contain older content/);
 
     const declaration = getToolDeclarations().find((tool) => tool.name === 'download_with_hardsub');
     assert.match(declaration.description, /Download the source video and selected subtitle track together/);

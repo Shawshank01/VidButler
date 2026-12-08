@@ -21,22 +21,17 @@ async function matchesExistingFile(source: string, staged: Stats, target: string
         isSameFile(before, await fs.lstat(target));
 }
 
-export async function inspectStagedDestination(source: string, target: string, signal?: AbortSignal) {
-    signal?.throwIfAborted();
-    let before;
-    try {
-        before = await fs.lstat(target);
-    } catch (error) {
-        if (hasCode(error, 'ENOENT')) return 'available';
-        throw error;
-    }
-    const staged = await fs.lstat(source);
-    if (!staged.isFile() || staged.size === 0) throw new Error('No file was saved.');
-    return await matchesExistingFile(source, staged, target, before, signal) ? 'identical' : 'different';
+/** Publish a batch without overwriting existing files. Reuse an existing file only if its bytes match. */
+export function publishFiles(stage: string, folder: string, names: string[], signal?: AbortSignal) {
+    return publishBatch(stage, folder, names, signal);
 }
 
-/** Publish a batch without overwriting existing files. Reuse an existing file only if its bytes match. */
-export async function publishFiles(stage: string, folder: string, names: string[], signal?: AbortSignal) {
+/** Publish the finished MP4 first. Leave occupied intermediate paths in place. */
+export function publishHardsubFiles(stage: string, folder: string, finished: string, intermediates: string[], signal?: AbortSignal) {
+    return publishBatch(stage, folder, [finished, ...intermediates], signal, finished);
+}
+
+async function publishBatch(stage: string, folder: string, names: string[], signal?: AbortSignal, strictOutput?: string) {
     const files = [...new Set(names)];
     const existing: string[] = [];
     const created = new Map<string, Stats>();
@@ -59,9 +54,11 @@ export async function publishFiles(stage: string, folder: string, names: string[
                 created.set(target, await fs.lstat(target));
             } catch (error) {
                 if (!hasCode(error, 'EEXIST')) throw error;
-                const before = await fs.lstat(target);
-                if (!await matchesExistingFile(source, staged, target, before, signal)) {
-                    throw new Error(destinationConflict, { cause: error });
+                if (strictOutput === undefined || name === strictOutput) {
+                    const before = await fs.lstat(target);
+                    if (!await matchesExistingFile(source, staged, target, before, signal)) {
+                        throw new Error(destinationConflict, { cause: error });
+                    }
                 }
                 existing.push(name);
             }

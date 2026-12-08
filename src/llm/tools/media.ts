@@ -1,13 +1,12 @@
 // Tools built on ffmpeg and ffprobe.
 import { basename } from 'path';
 import { reEncodeToMp4, downloadWithHardsub, getLocalMediaInfo, extractAudioFromFile } from '../../core/tools.ts';
-import { publishFiles } from '../../core/publish-files.ts';
+import { publishHardsubFiles } from '../../core/publish-files.ts';
 import { findMediaFile } from '../../core/media-files.ts';
 import { requireFolder } from '../context.ts';
 import { MESSAGES } from '../messages.ts';
 import { validateUrl, validateLang, validateFileHint, validateEnum } from '../validate.ts';
 import { TOOL_NAMES } from './names.ts';
-import { prepareHardsubInputs } from './hardsub-inputs.ts';
 import { AUDIO_FORMATS, defineTool, mediaOutcome, outcome, progressOf, resolveSubtitle, urlProperty, withDownloadStage } from './common.ts';
 
 const CODECS = ['h264', 'hevc'];
@@ -90,14 +89,14 @@ export const mediaTools = [
                     subtitleType: sub.type,
                     codec,
                     subtitlePosition: position
-                }, progressOf(ctx), (inputs) => prepareHardsubInputs(inputs, stage, folder, sub.code, ctx.signal));
+                }, progressOf(ctx));
                 if (!res.success || !res.file) return mediaOutcome(res);
-                const temporary = res.tmpFiles.map((file) => basename(file));
-                const preExisting = (res.existingFiles ?? []).map((file) => basename(file));
-                const saved = await publishFiles(stage, folder, [res.file, ...temporary, ...preExisting], ctx.signal);
-                const existing = new Set([...preExisting, ...saved.existing_files]);
+                const intermediates = [...res.tmpFiles, ...(res.existingFiles ?? [])].map((file) => basename(file));
+                const saved = await publishHardsubFiles(stage, folder, res.file, intermediates, ctx.signal);
+                const existing = new Set(saved.existing_files);
                 return mediaOutcome({
-                    ...res, existingFiles: [...existing], tmpFiles: temporary.filter((name) => !existing.has(name))
+                    ...res, existingFiles: saved.existing_files,
+                    tmpFiles: saved.files.filter((name) => name !== res.file && !existing.has(name))
                 });
             });
         }

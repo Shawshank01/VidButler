@@ -8,7 +8,7 @@ import { attachLineStreamFilters } from '../src/core/log-filter.ts';
 import { findHardsubSourceFiles, findMatchingThumbnail } from '../src/core/media-files.ts';
 import { buildFfmpegHardsubArgs, buildFfmpegReEncodeArgs, runFfmpegWithCodecFallback } from '../src/core/ffmpeg.ts';
 import { taskManager } from '../src/core/task-manager.ts';
-import { publishFiles } from '../src/core/publish-files.ts';
+import { publishFiles, publishHardsubFiles } from '../src/core/publish-files.ts';
 import { cancelCurrentTask, deleteTemporaryFiles, downloadSubtitle, downloadWithHardsub, listSubtitles, reEncodeToMp4, runYtDlp } from '../src/core/tools.ts';
 import { getTool } from '../src/llm/tool-registry.ts';
 
@@ -38,6 +38,30 @@ test('AI publication reuses matching files and rolls back a batch that collides'
     await assert.rejects(publishFiles(stage, folder, ['new.vtt', 'clip.mp4']), /Destination already exists/);
     assert.deepEqual(await fs.readdir(folder), ['clip.mp4']);
     assert.equal(await fs.readFile(join(folder, 'clip.mp4'), 'utf8'), 'edit');
+});
+
+test('AI hardsub rolls back newly published files when an intermediate cannot be saved', async (t) => {
+    const root = await fs.mkdtemp(join(tmpdir(), 'vidbutler-hardsub-publish-test-'));
+    t.after(() => fs.rm(root, { recursive: true, force: true }));
+    const stage = join(root, 'stage');
+    const folder = join(root, 'saved');
+    await fs.mkdir(stage);
+    await fs.mkdir(folder);
+    const finished = 'Talk_H264.mp4';
+    const intermediates = ['Talk.mp4', 'Talk.en.vtt', 'Talk.jpg'];
+    for (const name of [finished, ...intermediates]) await fs.writeFile(join(stage, name), 'staged');
+    await fs.writeFile(join(folder, 'Talk.mp4'), 'original');
+
+    const link = fs.link;
+    t.mock.method(fs, 'link', (source, target) => {
+        if (target === join(folder, 'Talk.jpg')) {
+            throw Object.assign(new Error('Permission denied'), { code: 'EACCES' });
+        }
+        return link(source, target);
+    });
+    await assert.rejects(publishHardsubFiles(stage, folder, finished, intermediates), { code: 'EACCES' });
+    assert.deepEqual(await fs.readdir(folder), ['Talk.mp4']);
+    assert.equal(await fs.readFile(join(folder, 'Talk.mp4'), 'utf8'), 'original');
 });
 
 test('Classic subtitle downloads require a nonempty VTT reported by yt-dlp', async (t) => {
