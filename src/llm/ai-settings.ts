@@ -12,7 +12,8 @@ import {
     sanitizeProviderConfig
 } from './provider-settings.ts';
 
-import { MAX_API_KEY_CHARS } from './limits.ts';
+import { MAX_API_KEY_CHARS, MAX_TRANSCRIPT_INPUT_CHARS, MIN_TRANSCRIPT_INPUT_CHARS } from './limits.ts';
+import { MESSAGES } from './messages.ts';
 import type { KeyStore } from './key-store.ts';
 import type { SettingsStore } from '../settings-store.ts';
 import type { AiSettingsSnapshot, AiSettingsUpdate, AiTestConnectionOptions } from './types.js';
@@ -34,6 +35,17 @@ export function chatDestination(provider: string, baseUrl = '') {
     const server = url ? url.origin + url.pathname.replace(/\/+$/, '') : '';
     const target = createHash('sha256').update(JSON.stringify([provider, url?.href.replace(/\/+$/, '')])).digest('hex');
     return { target, server };
+}
+
+export function transcriptLimitKey(provider: string, baseUrl: string, model: string) {
+    return `${provider}\n${chatDestination(provider, baseUrl).server}\n${model}`;
+}
+
+function savedTranscriptLimits(value: unknown): Record<string, number> {
+    if (!value || typeof value !== 'object' || Array.isArray(value)) return {};
+    return Object.fromEntries(Object.entries(value).filter(
+        ([, limit]) => Number.isInteger(limit) && limit >= MIN_TRANSCRIPT_INPUT_CHARS && limit <= MAX_TRANSCRIPT_INPUT_CHARS
+    ));
 }
 
 function savedDestination(saved: Record<string, unknown>) {
@@ -85,6 +97,7 @@ export class AiSettings {
             provider: normalizeProviderType(saved.aiProvider),
             confirmMode: CONFIRM_MODES.find((mode) => mode === saved.aiConfirmMode) ?? 'risky',
             keyStorageSecure: await this.keyStore.isPersistent(),
+            transcriptLimits: savedTranscriptLimits(saved.aiTranscriptLimits),
             providers
         };
     }
@@ -109,11 +122,24 @@ export class AiSettings {
             toSave.aiConfirmMode = update.confirmMode;
         }
         if (update.providerConfig !== undefined) {
-            const { type, ...rest } = update.providerConfig || { type: '' };
-            assertKnownProvider(type);
+            const { type, transcriptInputChars: limit, ...rest } = update.providerConfig || { type: '' };
+            const info = assertKnownProvider(type);
             const configs = { ...savedProviderConfigs(current.aiProviderConfigs) };
             configs[type] = { ...(configs[type] || {}), ...sanitizeProviderConfig(type, rest) };
             toSave.aiProviderConfigs = configs;
+            if (limit !== undefined) {
+                if (limit !== 0 && (!Number.isInteger(limit) || limit < MIN_TRANSCRIPT_INPUT_CHARS || limit > MAX_TRANSCRIPT_INPUT_CHARS)) {
+                    throw new AiSettingsError(MESSAGES.invalidTranscriptBatchSize);
+                }
+                const config = configs[type];
+                const base = (info.editableBaseUrl && typeof config.baseUrl === 'string' && config.baseUrl) || info.defaultBaseUrl || '';
+                const model = (typeof config.model === 'string' && config.model) || info.defaultModel || '';
+                const key = transcriptLimitKey(type, base, model);
+                const limits = savedTranscriptLimits(current.aiTranscriptLimits);
+                if (limit === 0) delete limits[key];
+                else limits[key] = limit;
+                toSave.aiTranscriptLimits = limits;
+            }
         }
 
         beforeSave?.(savedDestination(current), savedDestination({ ...current, ...toSave }));

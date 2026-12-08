@@ -1,5 +1,5 @@
 import { ProviderError } from '../errors.ts';
-import { CONNECTION_TEST_TIMEOUT_MS, LOCAL_MODEL_REQUEST_TIMEOUT_MS } from '../limits.ts';
+import { CONNECTION_TEST_TIMEOUT_MS, CONTEXT_DISCOVERY_TIMEOUT_MS, LOCAL_MODEL_REQUEST_TIMEOUT_MS } from '../limits.ts';
 import { requestJson, requestStream, DEFAULT_RETRIES, DEFAULT_RETRY_DELAY_MS } from './http.ts';
 import { isStreamable, parseStreamJson, readJsonBody, readNdjson } from './stream.ts';
 import type { ChatMessage, Provider, ProviderChatReply, ProviderChatRequest, ProviderOptions } from '../types.js';
@@ -52,6 +52,28 @@ export class OllamaProvider implements Provider {
             };
         }
         return { ok: true, message: `Connected to Ollama, model "${this.model}" is available.` };
+    }
+
+    /** Use the context allocated by this server for the running model. */
+    async contextLength(signal?: AbortSignal) {
+        try {
+            const data = await requestJson<{ models?: { name?: string; model?: string; context_length?: number }[] }>({
+                fetchImpl: this.fetchImpl,
+                providerName: this.displayName,
+                url: `${this.baseUrl}/api/ps`,
+                method: 'GET',
+                signal,
+                timeoutMs: CONTEXT_DISCOVERY_TIMEOUT_MS,
+                retries: 0
+            });
+            const model = this.model.replace(/:latest$/, '');
+            const running = data.models?.find((entry) => (entry.name || entry.model)?.replace(/:latest$/, '') === model);
+            const length = running?.context_length;
+            return typeof length === 'number' && Number.isSafeInteger(length) && length > 0 ? length : undefined;
+        } catch {
+            signal?.throwIfAborted();
+            return undefined;
+        }
     }
 
     #toMessages(system: string | undefined, messages: ChatMessage[]) {

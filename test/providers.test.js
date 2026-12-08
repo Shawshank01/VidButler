@@ -550,6 +550,18 @@ test('Ollama: friendly errors', async () => {
     assert.match(e2.message, /does not support tool calling/);
 });
 
+test('Ollama: Auto discovers the allocated context of the selected running model', async () => {
+    const fetchImpl = fakeFetch([{ json: { models: [
+        { name: 'other', context_length: 250000 },
+        { name: 'fixture:latest', context_length: 16384 }
+    ] } }]);
+    const provider = new OllamaProvider({ model: 'fixture', fetchImpl });
+    assert.equal(await provider.contextLength(), 16384);
+    assert.match(fetchImpl.calls[0].url, /\/api\/ps$/);
+    const missing = new OllamaProvider({ model: 'absent', fetchImpl: fakeFetch([{ json: { models: [] } }]) });
+    assert.equal(await missing.contextLength(), undefined);
+});
+
 test('Ollama: testConnection detects a missing model', async () => {
     const provider = new OllamaProvider({
         model: 'qwen3:4b',

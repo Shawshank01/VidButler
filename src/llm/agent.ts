@@ -5,7 +5,7 @@ import { ProviderError } from './errors.ts';
 import { ValidationError } from './validate.ts';
 import { getTool, getRisk, getToolDeclarations, TOOL_NAMES } from './tool-registry.ts';
 import { cancelCurrentTask } from '../core/tools.ts';
-import { MAX_AGENT_STEPS, MAX_TOOL_RESULT_CHARS, MAX_TRANSCRIPT_RESULT_CHARS } from './limits.ts';
+import { MAX_AGENT_STEPS, MAX_TOOL_RESULT_CHARS, MAX_TRANSCRIPT_INPUT_CHARS, MAX_TRANSCRIPT_RESULT_CHARS, MIN_TRANSCRIPT_INPUT_CHARS } from './limits.ts';
 import { MESSAGES } from './messages.ts';
 import { isForeignUrl } from './provenance.ts';
 import { PROVIDER_TYPES } from './providers/index.ts';
@@ -127,7 +127,14 @@ export async function runAgent({
     const toolContext: ToolContext = {
         ...ctx,
         signal,
-        transcriptInputChars: PROVIDER_TYPES[provider.id]?.transcriptInputChars,
+        transcriptInputChars: ctx?.transcriptInputChars ?? PROVIDER_TYPES[provider.id]?.transcriptInputChars,
+        discoverTranscriptInputChars: ctx?.transcriptInputChars === undefined && provider.contextLength ? async () => {
+            const contextLength = await provider.contextLength?.(signal);
+            if (contextLength === undefined) return undefined;
+            // Keep room for the prompt and reply, and estimate two characters per input token.
+            const available = 2 * (Math.min(contextLength, 100000) - 2048) - Buffer.byteLength(userText);
+            return Math.min(MAX_TRANSCRIPT_INPUT_CHARS, Math.max(MIN_TRANSCRIPT_INPUT_CHARS, available));
+        } : undefined,
         summarizeTranscriptPart: (part) => writeTranscriptNotes(provider, {
             ...part, request: userText, signal, onRetry
         })

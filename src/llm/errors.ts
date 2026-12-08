@@ -1,6 +1,6 @@
 // Errors raised by LLM providers, with a stable `kind` so the UI can show a helpful message.
 
-type ErrorKind = 'auth' | 'rate_limit' | 'not_found' | 'bad_request' | 'server' | 'network' | 'aborted' | 'bad_response';
+type ErrorKind = 'auth' | 'rate_limit' | 'not_found' | 'bad_request' | 'server' | 'network' | 'aborted' | 'bad_response' | 'context_length';
 
 interface ErrorDetails {
     model?: string;
@@ -39,6 +39,10 @@ function extractMessage(bodyText: string) {
  */
 export function errorFromResponse(providerName: string, status: number, bodyText: string, { model, retryAfterMs = null }: ErrorDetails = {}) {
     const detail = extractMessage(bodyText);
+    if ([400, 413, 422].includes(status) &&
+        /context_length_exceeded|maximum context length|context (?:window|length|size).{0,80}(?:exceed|too (?:long|large))|(?:prompt|input) (?:is )?too long|too many (?:input|prompt) tokens/i.test(bodyText.slice(0, 8192))) {
+        return new ProviderError(`${providerName} reported that the input exceeds the context window.`, { kind: 'context_length', status });
+    }
 
     if (status === 429) {
         const waitAdvice = typeof retryAfterMs === 'number' && retryAfterMs >= 1000

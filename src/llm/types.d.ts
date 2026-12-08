@@ -56,6 +56,7 @@ export interface ProviderChatReply {
 export interface ChatProvider {
     id: string;
     displayName?: string;
+    contextLength?(signal?: AbortSignal): Promise<number | undefined>;
     chat(request: ProviderChatRequest): Promise<ProviderChatReply>;
 }
 
@@ -115,6 +116,7 @@ type ReasoningEffort = 'none' | 'low' | 'medium' | 'high' | 'xhigh';
 
 interface AiProviderOptions {
     model?: string;
+    transcriptInputChars?: number;
     baseUrl?: string;
     thinkingLevel?: ThinkingLevel;
     reasoningEffort?: ReasoningEffort;
@@ -143,6 +145,7 @@ export interface AiSettingsSnapshot {
     /** False when API keys can only be kept in memory for this session. */
     keyStorageSecure: boolean;
     providers: Record<string, AiProviderSnapshot>;
+    transcriptLimits?: Record<string, number>;
 }
 
 export interface AiSettingsUpdate {

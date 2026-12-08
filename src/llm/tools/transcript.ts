@@ -3,31 +3,34 @@ import { join } from 'path';
 import { listSubtitles } from '../../core/tools.ts';
 import { getScratchDirectory } from '../../core/local-data.ts';
 import { parseWebVtt } from '../../core/webvtt.ts';
-import { MAX_TRANSCRIPT_FILE_BYTES, MAX_TRANSCRIPT_PAGE_CHARS, MAX_TRANSCRIPT_PAGE_READS } from '../limits.ts';
+import { MAX_TRANSCRIPT_FILE_BYTES, MAX_TRANSCRIPT_INPUT_CHARS, MAX_TRANSCRIPT_PAGE_CHARS, MAX_TRANSCRIPT_PAGE_READS, MIN_TRANSCRIPT_INPUT_CHARS } from '../limits.ts';
+import { ProviderError } from '../errors.ts';
 import { MESSAGES } from '../messages.ts';
 import { prepareTranscript } from '../transcript-summary.ts';
 import { validateEnum, validateIntRange, validateLang, validateUrl } from '../validate.ts';
 import { commonArgs, defineTool, findSubtitleTrack, lastLines, runYtDlpIn, urlProperty } from './common.ts';
-import type { ToolContext, ToolFailure, TranscriptCache, TranscriptPage } from './common.ts';
+import type { ToolContext, ToolFailure, TranscriptCache, TranscriptCue, TranscriptPage } from './common.ts';
 import { TOOL_NAMES } from './names.ts';
 
 const MODES = ['summary', 'page'];
 
-function transcriptPages(cues: ReturnType<typeof parseWebVtt>, maxChars: number) {
+function transcriptPages(cues: TranscriptCue[], maxChars: number, first = { cue: 0, offset: 0 }) {
     const pages: TranscriptPage[] = [];
     let lines: string[] = [];
     let length = 0;
     let from = '';
     let through = '';
     let endSeconds = -Infinity;
+    let position = first;
     const flush = () => {
-        pages.push({ from, through, text: lines.join('\n') });
+        pages.push({ from, through, text: lines.join('\n'), ...position });
         lines = [];
         length = 0;
     };
-    for (const cue of cues) {
+    for (let index = first.cue; index < cues.length; index += 1) {
+        const cue = cues[index];
         const prefix = `[${cue.start}–${cue.end}] `;
-        let offset = 0;
+        let offset = index === first.cue ? first.offset : 0;
         while (offset < cue.text.length) {
             let end = Math.min(offset + maxChars - prefix.length, cue.text.length);
             // Keep a Unicode surrogate pair together when a single cue spans two pages.
@@ -36,6 +39,7 @@ function transcriptPages(cues: ReturnType<typeof parseWebVtt>, maxChars: number)
             if (lines.length && length + 1 + line.length > maxChars) flush();
             if (!lines.length) {
                 from = cue.start;
+                position = { cue: index, offset };
                 endSeconds = -Infinity;
             }
             if (cue.endSeconds > endSeconds) {
@@ -91,9 +95,10 @@ async function fetchTranscript(url: string, lang: string | undefined, ctx: ToolC
         if (stat.size > MAX_TRANSCRIPT_FILE_BYTES) return { ok: false, error: MESSAGES.transcriptTooLarge };
         const contents = await fs.readFile(file, { encoding: 'utf8', signal: ctx.signal });
         const pageChars = Math.min(MAX_TRANSCRIPT_PAGE_CHARS, ctx.transcriptInputChars ?? MAX_TRANSCRIPT_PAGE_CHARS);
-        const pages = transcriptPages(parseWebVtt(contents, { rolling: auto }), pageChars);
+        const cues = [...parseWebVtt(contents, { rolling: auto })];
+        const pages = transcriptPages(cues, pageChars);
         if (!pages.length) return { ok: false, error: MESSAGES.transcriptEmpty };
-        return { ok: true, url, lang, track, pages };
+        return { ok: true, url, lang, track, pages, cues };
     } catch (error) {
         if (ctx.signal?.aborted) return cancelled();
         if (error instanceof Error && 'code' in error && error.code === 'ENOENT') {
@@ -127,18 +132,42 @@ export const videoTranscriptTool = defineTool({
             return { ok: false, error: MESSAGES.transcriptPageLimit };
         }
 
+        if (ctx.discoverTranscriptInputChars) {
+            const detected = await ctx.discoverTranscriptInputChars();
+            delete ctx.discoverTranscriptInputChars;
+            if (detected !== undefined) ctx.transcriptInputChars = detected;
+        }
+
         if (ctx.transcript?.url !== url || (ctx.transcript.lang !== lang && ctx.transcript.track.code !== lang)) {
             const result = await fetchTranscript(url, lang, ctx);
             if (!result.ok) return result;
             ctx.transcript = result;
         }
-        const { track, pages, summary } = ctx.transcript;
+        const { track, pages, summary, cues } = ctx.transcript;
         if (page > pages.length) return { ok: false, error: MESSAGES.transcriptPageUnavailable(pages.length) };
         const lastPage = mode === 'summary' ? pages.length : page;
         let content;
         if (mode === 'summary') {
-            content = summary?.page === page ? summary.content : await prepareTranscript(pages.slice(page - 1), ctx);
-            ctx.transcript.summary = { page, content };
+            if (summary?.page === page) {
+                content = summary.content;
+            } else {
+                const first = pages[page - 1];
+                let sections = pages.slice(page - 1);
+                let budget = ctx.transcriptInputChars ?? MAX_TRANSCRIPT_INPUT_CHARS;
+                for (;;) {
+                    try {
+                        content = await prepareTranscript(sections, { ...ctx, transcriptInputChars: budget });
+                        break;
+                    } catch (error) {
+                        if (!(error instanceof ProviderError) || error.kind !== 'context_length' || budget <= MIN_TRANSCRIPT_INPUT_CHARS ||
+                            ctx.signal?.aborted) throw error;
+                        budget = Math.max(MIN_TRANSCRIPT_INPUT_CHARS, Math.floor(budget / 2));
+                        ctx.onProgress?.(MESSAGES.transcriptRetryProgress);
+                        sections = transcriptPages(cues, Math.min(MAX_TRANSCRIPT_PAGE_CHARS, budget), first);
+                    }
+                }
+                ctx.transcript.summary = { page, content };
+            }
         } else {
             content = { transcript: pages[page - 1].text };
             ctx.transcriptPagesRead = pagesRead + 1;

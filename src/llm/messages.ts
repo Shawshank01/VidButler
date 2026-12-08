@@ -45,6 +45,8 @@ export const MESSAGES = {
     transcriptEmpty: 'The caption track contains no readable timed text.',
     transcriptPageUnavailable: (total: number) => `That transcript page is unavailable. The transcript has ${total} pages.`,
     transcriptPageLimit: 'The transcript page limit for this reply has been reached. Summarize the pages already read and mention which timestamps they covered.',
+    invalidTranscriptBatchSize: 'Enter 1000 to 60000 characters, or leave blank for Auto.',
+    transcriptRetryProgress: 'Retrying with smaller caption batches…',
     transcriptChunkProgress: (part: number, total: number) => `Summarizing captions (${part}/${total})…`,
     transcriptMergeProgress: (part: number, total: number) => `Combining caption notes (${part}/${total})…`,
     transcriptSummaryFailed: 'Could not summarize the complete caption track.',

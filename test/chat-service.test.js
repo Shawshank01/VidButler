@@ -80,6 +80,25 @@ async function makeService({ fetchImpl, savedSettings = { aiProvider: 'gemini' }
 
 // ---------- settings ----------
 
+test('transcript overrides stay with their server and model and can be reset to Auto', async (t) => {
+    const { service, dir, getStored } = await makeService({ withKey: false });
+    t.after(() => fs.rm(dir, { recursive: true, force: true }));
+    const provider = 'openai-compatible';
+    const baseUrl = 'https://example.test/v1';
+    const save = (model, limit, server = baseUrl) => service.setSettings({
+        providerConfig: { type: provider, model, baseUrl: server, transcriptInputChars: limit }
+    });
+    await save('large', 24000, 'https://EXAMPLE.test:443/v1/');
+    await save('small', 2000);
+    const snapshot = await save('large', undefined, 'https://other.test/v1');
+    const key = (model) => `${provider}\n${baseUrl}\n${model}`;
+    assert.deepEqual(snapshot.transcriptLimits, { [key('large')]: 24000, [key('small')]: 2000 });
+    await assert.rejects(save('large', 999), AiSettingsError);
+    const restored = await save('large', 0);
+    assert.deepEqual(restored.transcriptLimits, { [key('small')]: 2000 });
+    assert.equal(getStored().aiProviderConfigs[provider].transcriptInputChars, undefined);
+});
+
 test('getSettings defaults to Cohere without changing separately saved API keys', async () => {
     const { service } = await makeService({ fetchImpl: fakeFetch([]), savedSettings: {} });
     const s = await service.getSettings();

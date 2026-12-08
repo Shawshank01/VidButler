@@ -214,6 +214,57 @@ test('long summaries read every chunk and consolidate notes within the provider 
     assert.equal((await calls()).length, 2);
 });
 
+test('an explicit transcript override takes priority over the adapter default and discovery', posixStub, async (t) => {
+    await stubYtDlp(t, { subtitles: { en: [{ name: 'English' }] } }, caption('X'.repeat(4500)));
+    const history = [];
+    const provider = {
+        id: 'openai-compatible',
+        async contextLength() { assert.fail('an explicit override must skip discovery'); },
+        async chat({ messages, tools }) {
+            assert.ok(tools.length, 'transcript fits the override in one batch');
+            const result = messages.find(({ role }) => role === 'tool')?.result;
+            if (result) {
+                assert.match(result.transcript, /X{4500}/);
+                return { text: 'Ready.', toolCalls: [] };
+            }
+            return { toolCalls: [{ id: 'captions', name: transcript.name, args: { url } }] };
+        }
+    };
+    const result = await runAgent({ provider, system: '', history, userText: `Summarize ${url}`, ctx: { transcriptInputChars: 5000 } });
+    assert.equal(result.text, 'Ready.');
+});
+
+test('a context limit rejection retries whole cues from the selected page', posixStub, async (t) => {
+    const cues = Array.from({ length: 8 }, (_, index) => {
+        const second = String(index + 1).padStart(2, '0');
+        return `00:${second}.000 --> 00:${second}.900\nCue ${index + 1} ${'x'.repeat(650)}`;
+    });
+    await stubYtDlp(t, { subtitles: { en: [{ name: 'English' }] } }, `WEBVTT\n\n${cues.join('\n\n')}`);
+    const captured = [];
+    const progress = [];
+    let rejected = 0;
+    const result = await transcript.run({ url, page: 2 }, {
+        transcriptInputChars: 2400,
+        onProgress: (line) => progress.push(line),
+        async summarizeTranscriptPart({ section }) {
+            assert.ok(section.from >= '00:04.000');
+            if (section.text.length > 1200) {
+                rejected += 1;
+                throw new ProviderError('Context too large.', { kind: 'context_length', status: 400 });
+            }
+            const cue = section.text.match(/Cue \d+/)?.[0];
+            assert.ok(cue);
+            captured.push(cue);
+            return cue;
+        }
+    });
+    assert.equal(result.ok, true, result.error);
+    assert.equal(result.from, '00:04.000');
+    assert.equal(rejected, 1);
+    assert.deepEqual(captured, ['Cue 4', 'Cue 5', 'Cue 6', 'Cue 7', 'Cue 8']);
+    assert.ok(progress.includes(MESSAGES.transcriptRetryProgress));
+});
+
 test('stopping a long summary cancels intermediate caption processing', posixStub, async (t) => {
     const contents = caption('A'.repeat(MAX_SMALL_TRANSCRIPT_INPUT_CHARS * 2));
     await stubYtDlp(t, { subtitles: { en: [{ name: 'English' }] } }, contents);

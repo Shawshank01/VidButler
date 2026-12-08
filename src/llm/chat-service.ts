@@ -8,7 +8,7 @@
 //   agent.ts          the model/tool loop
 import { runAgent } from './agent.ts';
 import { createEventHandler } from './agent-events.ts';
-import { AiSettings, chatDestination } from './ai-settings.ts';
+import { AiSettings, chatDestination, transcriptLimitKey } from './ai-settings.ts';
 import { ConfirmationBroker } from './confirmations.ts';
 import { Conversation, trimHistory } from './conversation.ts';
 import { AiContextError, isDirectory, validateContext } from './context.ts';
@@ -196,7 +196,10 @@ export class ChatService {
                 system,
                 history: this.conversation.messages,
                 userText: text,
-                ctx: { ...ctx, onProgress: (line) => emit({ type: 'progress', text: line }) },
+                ctx: {
+                    ...ctx, onProgress: (line) => emit({ type: 'progress', text: line }),
+                    transcriptInputChars: config && saved.transcriptLimits?.[transcriptLimitKey(saved.provider, config.baseUrl, config.model)]
+                },
                 onEvent: createEventHandler({ log: (line) => this.log(line), emit }),
                 confirm: (request) => this.confirmations.request(request, emit),
                 confirmMode: saved.confirmMode,

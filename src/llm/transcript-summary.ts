@@ -39,7 +39,7 @@ export async function writeTranscriptNotes(provider: ChatProvider, {
         signal?.throwIfAborted();
         const reply = await provider.chat({
             system: MESSAGES.transcriptNotesSystem(budget),
-            messages: [{ role: 'user', text: JSON.stringify({ request, sourceType, ...section }) }],
+            messages: [{ role: 'user', text: JSON.stringify({ request, sourceType, from: section.from, through: section.through, text: section.text }) }],
             tools: [],
             signal,
             onRetry

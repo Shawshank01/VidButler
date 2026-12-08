@@ -11,6 +11,7 @@ import type { UiTranslator } from '../../types/ui-language.d.ts';
 import type { ConversionResult, MediaOperationResult, SubtitleTrack } from '../../core/tools.ts';
 import type { ToolDeclaration } from '../types.js';
 import type { TranscriptPart } from '../transcript-summary.ts';
+import type { parseWebVtt } from '../../core/webvtt.ts';
 import type { ToolName } from './names.ts';
 
 const noop = () => { };
@@ -20,13 +21,15 @@ export type ToolRisk = 'low' | 'high';
 export type ToolFailure = { ok: false; error: string; cancelled?: boolean } & Record<string, unknown>;
 export type ToolResult = ({ ok: true; cancelled?: false } & Record<string, unknown>) | ToolFailure;
 
-export type TranscriptPage = TranscriptPart['section'];
+export type TranscriptPage = TranscriptPart['section'] & { cue: number; offset: number };
+export type TranscriptCue = ReturnType<typeof parseWebVtt> extends Iterable<infer Cue> ? Cue : never;
 export type TranscriptContent = { transcript: string } | { summary_notes: string };
 export interface TranscriptCache {
     url: string;
     lang?: string;
     track: SubtitleTrack;
     pages: TranscriptPage[];
+    cues: TranscriptCue[];
     summary?: { page: number; content: TranscriptContent };
 }
 
@@ -39,6 +42,7 @@ export interface ToolContext {
     signal?: AbortSignal;
     transcript?: TranscriptCache;
     transcriptInputChars?: number;
+    discoverTranscriptInputChars?: () => Promise<number | undefined>;
     transcriptPagesRead?: number;
     summarizeTranscriptPart?: (part: TranscriptPart) => Promise<string>;
 }
