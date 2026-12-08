@@ -15,6 +15,26 @@ async function digest(path: string, signal?: AbortSignal) {
     return hash.digest('hex');
 }
 
+async function matchesExistingFile(source: string, staged: Stats, target: string, before: Stats, signal?: AbortSignal) {
+    return before.isFile() && before.size === staged.size &&
+        await digest(source, signal) === await digest(target, signal) &&
+        isSameFile(before, await fs.lstat(target));
+}
+
+export async function inspectStagedDestination(source: string, target: string, signal?: AbortSignal) {
+    signal?.throwIfAborted();
+    let before;
+    try {
+        before = await fs.lstat(target);
+    } catch (error) {
+        if (hasCode(error, 'ENOENT')) return 'available';
+        throw error;
+    }
+    const staged = await fs.lstat(source);
+    if (!staged.isFile() || staged.size === 0) throw new Error('No file was saved.');
+    return await matchesExistingFile(source, staged, target, before, signal) ? 'identical' : 'different';
+}
+
 /** Publish a batch without overwriting existing files. Reuse an existing file only if its bytes match. */
 export async function publishFiles(stage: string, folder: string, names: string[], signal?: AbortSignal) {
     const files = [...new Set(names)];
@@ -40,9 +60,9 @@ export async function publishFiles(stage: string, folder: string, names: string[
             } catch (error) {
                 if (!hasCode(error, 'EEXIST')) throw error;
                 const before = await fs.lstat(target);
-                if (!before.isFile() || before.size !== staged.size ||
-                    await digest(source, signal) !== await digest(target, signal) ||
-                    !isSameFile(before, await fs.lstat(target))) throw new Error(destinationConflict, { cause: error });
+                if (!await matchesExistingFile(source, staged, target, before, signal)) {
+                    throw new Error(destinationConflict, { cause: error });
+                }
                 existing.push(name);
             }
         }

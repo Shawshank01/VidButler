@@ -272,10 +272,7 @@ async function executeToolCall(
         return { ok: false, error: `Unknown tool "${call.name}".` };
     }
 
-    const raw = call.args && typeof call.args === 'object' && !Array.isArray(call.args) ? call.args as Record<string, unknown> : {};
-    const explicitFiles = Array.isArray(raw.files) ? raw.files.some((file) => typeof file === 'string' && !/^(?:all|\*)$/i.test(file))
-        : [raw.files, raw.file, raw.filename, raw.name].some((file) => typeof file === 'string' && file.trim() && !/^(?:all|\*)$/i.test(file.trim()));
-    const args = await normalizeToolArgs(call, tool, history);
+    const { args, inferredDelete } = await normalizeToolArgs(call, tool, history);
     if (Object.keys(args).some((key) => !Object.hasOwn(tool.parameters.properties, key))) {
         return { ok: false, error: 'Invalid arguments: unexpected tool parameter.' };
     }
@@ -304,7 +301,7 @@ async function executeToolCall(
     const { risk, reason } = assessRisk(tool, args, history, translateUi);
     const description = safeDescribe(tool, args, translateUi);
 
-    const cleanup = call.name === TOOL_NAMES.deleteFiles && (!explicitFiles || deletesConversionFiles(history, args.files));
+    const cleanup = call.name === TOOL_NAMES.deleteFiles && (inferredDelete || deletesConversionFiles(history, args.files));
     if (needsConfirmation(confirmMode, risk) || cleanup) {
         const approved = await askConfirmation(confirm, {
             id: call.id, name: tool.name, args, description, risk, reason

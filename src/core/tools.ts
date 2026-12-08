@@ -83,6 +83,12 @@ interface HardsubOptions {
     isolatedDownload?: boolean;
 }
 
+export interface HardsubInputs {
+    videoPath: string;
+    subtitlePath: string;
+    thumbnailPath: string | null;
+}
+
 const noop = () => { };
 
 function errorMessage(error: unknown): string {
@@ -683,7 +689,11 @@ export async function extractAudioFromFile(
 }
 
 /** Download a video with subtitles and burn the subtitles into the video with ffmpeg. */
-export async function downloadWithHardsub(options: HardsubOptions, onProgress: Progress = noop): Promise<ConversionResult> {
+export async function downloadWithHardsub(
+    options: HardsubOptions,
+    onProgress: Progress = noop,
+    prepareInputs?: (inputs: HardsubInputs) => Promise<HardsubInputs>
+): Promise<ConversionResult> {
     const { url, browser, downloadFolder, subtitleLang, subtitleType, codec, subtitlePosition = 'bottom', proxy } = options;
     logger.info('Download with hardsub:', { url, subtitleLang, subtitleType, codec, subtitlePosition, downloadFolder });
 
@@ -816,7 +826,8 @@ export async function downloadWithHardsub(options: HardsubOptions, onProgress: P
             };
         }
 
-        const { videoPath, subtitlePath, thumbnailPath, videoName } = media;
+        const { videoName } = media;
+        const { videoPath, subtitlePath, thumbnailPath } = prepareInputs ? await prepareInputs(media) : media;
         const codecSuffix = codec === 'hevc' ? '_HEVC' : '_H264';
         const outputPath = join(downloadFolder, `${videoName}${codecSuffix}_temp.mp4`);
 

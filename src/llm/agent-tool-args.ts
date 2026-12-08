@@ -170,9 +170,10 @@ function recoverLangFromHistory(history: ChatMessage[]): string | undefined {
  * Resolve aliases and fill omitted arguments from the conversation and tool context.
  * Every tool still validates the resulting arguments before building a media command.
  */
-export async function normalizeToolArgs(call: ToolCall, tool: Tool, history: ChatMessage[]): Promise<ToolArguments> {
+export async function normalizeToolArgs(call: ToolCall, tool: Tool, history: ChatMessage[]) {
     const supplied = asArguments(call.args);
     const args: ToolArguments = { ...supplied };
+    let inferredDelete = false;
 
     // Normalize common model parameter hallucinations if the tool expects a 'url'
     if (tool.parameters?.properties?.url) {
@@ -226,19 +227,20 @@ export async function normalizeToolArgs(call: ToolCall, tool: Tool, history: Cha
 
     // Normalise common model parameter hallucinations if the tool expects 'files' (e.g. delete_files)
     if (tool.parameters?.properties?.files) {
+        const isPlaceholder = (value: string) => /^(?:all|\*)$/i.test(value.trim());
         if (!Array.isArray(args.files)) {
             const single =
                 (typeof args.files === 'string' && args.files.trim()) ||
                 (typeof args.file === 'string' && args.file.trim()) ||
                 (typeof args.filename === 'string' && args.filename.trim()) ||
                 (typeof args.name === 'string' && args.name.trim());
-            if (single && single.toLowerCase() !== 'all' && single !== '*') {
+            if (single && !isPlaceholder(single)) {
                 args.files = [single];
             }
         } else if (
             args.files.length === 1 &&
             typeof args.files[0] === 'string' &&
-            (args.files[0].toLowerCase() === 'all' || args.files[0] === '*')
+            isPlaceholder(args.files[0])
         ) {
             delete args.files;
         }
@@ -274,8 +276,9 @@ export async function normalizeToolArgs(call: ToolCall, tool: Tool, history: Cha
                 args.files = filesFromHistory.slice(0, MAX_DELETE_FILES);
             }
 
-            if (supplied && Array.isArray(args.files)) {
-                supplied.files = args.files;
+            if (Array.isArray(args.files) && args.files.length > 0) {
+                inferredDelete = true;
+                if (supplied) supplied.files = args.files;
             }
         }
     }
@@ -478,5 +481,5 @@ export async function normalizeToolArgs(call: ToolCall, tool: Tool, history: Cha
             for (const key of keys) delete args[key];
         }
     }
-    return args;
+    return { args, inferredDelete };
 }

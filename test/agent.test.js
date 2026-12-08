@@ -12,6 +12,7 @@ import { videoFormatArgs } from '../src/llm/tools/download.ts';
 import catalog from '../src/i18n/catalog.cts';
 import { MESSAGES } from '../src/llm/messages.ts';
 import { taskManager } from '../src/core/task-manager.ts';
+import { destinationConflict } from '../src/core/publish-files.ts';
 
 /** A scripted provider: returns the queued replies in order and records what it was sent. */
 function scriptedProvider(replies) {
@@ -847,6 +848,28 @@ test('delete_files recovers file list when user says delete all files', async ()
     assert.equal(requests[0].description, 'Delete 2 file(s): video1.mp4, video2.m4a');
 });
 
+test('delete_files confirms recovered filenames even when a placeholder comes with a filename alias', async (t) => {
+    const folder = await makeFolder({ 'clip.mp4': 'keep', 'other.mp4': 'keep' });
+    t.after(() => fs.rm(folder, { recursive: true, force: true }));
+    const history = [
+        { role: 'tool', name: 'list_downloads', result: { ok: true, files: [{ name: 'clip.mp4' }, { name: 'other.mp4' }] } }
+    ];
+    for (const files of ['all', '*', ['ALL'], [' * ']]) {
+        const provider = scriptedProvider([
+            { toolCalls: [call('delete_files', { files, file: 'clip.mp4' })] },
+            { text: 'done' }
+        ]);
+        const confirmations = [];
+        await runAgent({
+            provider, system: 's', history, userText: 'Delete all files',
+            ctx: { downloadFolder: folder }, confirmMode: 'never',
+            confirm: async (request) => { confirmations.push(request.args.files); return false; }
+        });
+        assert.deepEqual(confirmations, [['clip.mp4', 'other.mp4']]);
+        assert.deepEqual((await fs.readdir(folder)).sort(), ['clip.mp4', 'other.mp4']);
+    }
+});
+
 test('delete_files recovers temporary files after hardsub completion when user asks or confirms', async () => {
     const requests = [];
     const provider = scriptedProvider([
@@ -981,6 +1004,39 @@ test('AI hardsub separates the finished MP4, new intermediates and reused files'
             for (const [name, content] of Object.entries(preExisting)) assert.equal(await fs.readFile(join(folder, name), 'utf8'), content);
         });
     }
+});
+
+test('AI hardsub keeps different local inputs and saves the fresh copies under available names', {
+    skip: process.platform === 'win32' ? 'uses shell-script stand-ins for the media tools' : false
+}, async (t) => {
+    await installConversionFixtures(t);
+    const originals = { 'Talk.mp4': 'local video', 'Talk.en.vtt': 'edited captions', 'Talk.jpg': 'local cover', 'Talk (2).jpg': 'other cover' };
+    const folder = await makeFolder(originals);
+    t.after(() => fs.rm(folder, { recursive: true, force: true }));
+    const tool = getTool('download_with_hardsub');
+    const args = { url: 'https://example.test/video', lang: 'en' };
+    const result = await tool.run(args, { downloadFolder: folder });
+    const output = 'Talk_H264.mp4';
+    const fresh = { 'Talk (2).mp4': 'source', 'Talk (2).en.vtt': 'WEBVTT\n', 'Talk (3).jpg': 'cover' };
+    assert.equal(result.ok, true, result.error);
+    assert.deepEqual(result.files, [output]);
+    assert.deepEqual(result.temporary_files.sort(), Object.keys(fresh).sort());
+    assert.deepEqual(result.existing_files, []);
+    for (const [name, contents] of Object.entries({ ...originals, ...fresh, [output]: 'encoded' })) {
+        assert.equal(await fs.readFile(join(folder, name), 'utf8'), contents);
+    }
+
+    const repeated = await tool.run(args, { downloadFolder: folder });
+    assert.equal(repeated.ok, true, repeated.error);
+    assert.deepEqual(repeated.files, [output]);
+    assert.deepEqual(repeated.temporary_files, []);
+    assert.deepEqual(repeated.existing_files.sort(), Object.keys(fresh).sort());
+
+    await fs.writeFile(join(folder, output), 'prior output');
+    const before = (await fs.readdir(folder)).sort();
+    await assert.rejects(tool.run(args, { downloadFolder: folder }), { message: destinationConflict });
+    assert.deepEqual((await fs.readdir(folder)).sort(), before);
+    assert.equal(await fs.readFile(join(folder, output), 'utf8'), 'prior output');
 });
 
 test('AI re-encode reports retained source and cover while excluding the in-place output', {

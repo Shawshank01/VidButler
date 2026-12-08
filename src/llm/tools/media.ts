@@ -7,6 +7,7 @@ import { requireFolder } from '../context.ts';
 import { MESSAGES } from '../messages.ts';
 import { validateUrl, validateLang, validateFileHint, validateEnum } from '../validate.ts';
 import { TOOL_NAMES } from './names.ts';
+import { prepareHardsubInputs } from './hardsub-inputs.ts';
 import { AUDIO_FORMATS, defineTool, mediaOutcome, outcome, progressOf, resolveSubtitle, urlProperty, withDownloadStage } from './common.ts';
 
 const CODECS = ['h264', 'hevc'];
@@ -89,7 +90,7 @@ export const mediaTools = [
                     subtitleType: sub.type,
                     codec,
                     subtitlePosition: position
-                }, progressOf(ctx));
+                }, progressOf(ctx), (inputs) => prepareHardsubInputs(inputs, stage, folder, sub.code, ctx.signal));
                 if (!res.success || !res.file) return mediaOutcome(res);
                 const temporary = res.tmpFiles.map((file) => basename(file));
                 const preExisting = (res.existingFiles ?? []).map((file) => basename(file));
