@@ -303,3 +303,13 @@ test('cleanup modal uses native dialog with per-file checkboxes and safe autofoc
 
 
 
+
+test('Classic confirmation has a dialog role, name and description', () => {
+    const modal = html.match(/<div id="confirmModal"[^>]+>/)?.[0] || '';
+    assert.match(modal, /role="dialog"/);
+    assert.match(modal, /aria-modal="true"/);
+    assert.match(modal, /aria-labelledby="confirmTitle"/);
+    assert.match(modal, /aria-describedby="confirmMessage"/);
+    assert.match(html, /id="confirmTitle"/);
+    assert.match(html, /id="confirmMessage"/);
+});
