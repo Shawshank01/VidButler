@@ -10,6 +10,7 @@ import { promises as fs } from 'fs';
 import { checkFfmpegSubtitlesSupport, findExecutable } from '../dependencies.ts';
 import { taskManager } from './task-manager.ts';
 import { logger } from './logger.ts';
+import type { ClipStreamInfo } from './encoding.ts';
 import { attachLineStreamFilters, isProgressLine } from './log-filter.ts';
 import { findVideoToReEncode, findHardsubSourceFiles, findMediaFile } from './media-files.ts';
 import {
@@ -268,6 +269,100 @@ async function queryYtDlp(args: string[]): Promise<QueryResult> {
 
 // Backward-compatible alias for Classic mode IPC (get-format-info)
 export const getFormatInfo = queryYtDlp;
+
+const DEFAULT_CLIP_PROBE_TIMEOUT_MS = 15000;
+
+function positiveFinite(value: unknown): number | undefined {
+    return typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : undefined;
+}
+
+/** Extract the selected video stream's dimensions, codec, and bitrate (kbps) from yt-dlp JSON metadata. */
+export function extractClipStreamInfo(raw: unknown): ClipStreamInfo | null {
+    if (!raw || typeof raw !== 'object') return null;
+    const info = raw as Record<string, unknown>;
+    const requested = Array.isArray(info.requested_formats) ? info.requested_formats : [];
+    const videoStream = requested.find((entry): entry is Record<string, unknown> => {
+        if (!entry || typeof entry !== 'object') return false;
+        const item = entry as Record<string, unknown>;
+        return (typeof item.vcodec === 'string' && item.vcodec !== 'none')
+            || (positiveFinite(item.height) !== undefined && item.vcodec !== 'none');
+    }) ?? (info.vcodec !== 'none' ? info : null);
+    if (!videoStream) return null;
+
+    const width = positiveFinite(videoStream.width) ?? positiveFinite(info.width);
+    const height = positiveFinite(videoStream.height) ?? positiveFinite(info.height);
+    const vcodec = typeof videoStream.vcodec === 'string' && videoStream.vcodec !== 'none'
+        ? videoStream.vcodec
+        : (typeof info.vcodec === 'string' && info.vcodec !== 'none' ? info.vcodec : undefined);
+    let vbr = positiveFinite(videoStream.vbr) ?? positiveFinite(info.vbr);
+    if (vbr === undefined) {
+        const tbr = positiveFinite(videoStream.tbr);
+        const abr = positiveFinite(videoStream.abr);
+        if (tbr !== undefined && videoStream.acodec === 'none') {
+            vbr = tbr;
+        } else if (tbr !== undefined && tbr > (abr ?? 128) + 128) {
+            vbr = tbr - (abr ?? 128);
+        }
+    }
+    if (width === undefined && height === undefined && vbr === undefined && vcodec === undefined) return null;
+    return { width, height, vbr, vcodec };
+}
+
+/** Probe the stream yt-dlp will select for a clip so MP4 re-encoding can size `-b:v` appropriately. */
+export const clipStreamProbe = {
+    async probe(
+        url: string,
+        formatArgs: string[],
+        options: { browser?: string; proxy?: string; signal?: AbortSignal; timeoutMs?: number } = {}
+    ): Promise<ClipStreamInfo | null> {
+        if (options.signal?.aborted) return null;
+        const executable = await findExecutable('yt-dlp');
+        if (!executable) return null;
+
+        const args = ['--remote-components', 'ejs:github'];
+        if (options.proxy) args.push('--proxy', options.proxy);
+        if (options.browser) args.push('--cookies-from-browser', options.browser);
+        args.push(
+            '--ignore-config', '--no-playlist', '--playlist-items', '1',
+            '--skip-download', '-j', '--no-warnings', ...formatArgs, '--', url
+        );
+
+        const timeoutSignal = AbortSignal.timeout(options.timeoutMs ?? DEFAULT_CLIP_PROBE_TIMEOUT_MS);
+        const combinedSignal = options.signal ? AbortSignal.any([options.signal, timeoutSignal]) : timeoutSignal;
+
+        return new Promise<ClipStreamInfo | null>((resolve) => {
+            try {
+                const child = spawnYtDlp(executable, args, { signal: combinedSignal });
+                child.stdout.setEncoding('utf8');
+                child.stderr.setEncoding('utf8');
+                let stdout = '';
+                child.stdout.on('data', (chunk) => {
+                    if (stdout.length < 4 * 1024 * 1024) stdout += chunk;
+                });
+                child.stderr.on('data', () => { /* let runDownload surface real yt-dlp errors */ });
+                child.on('error', () => resolve(null));
+                child.on('close', (code) => {
+                    if (code !== 0 || combinedSignal.aborted) {
+                        resolve(null);
+                        return;
+                    }
+                    const jsonLine = stdout.split(/\r?\n/).findLast((line) => line.trimStart().startsWith('{'));
+                    if (!jsonLine) {
+                        resolve(null);
+                        return;
+                    }
+                    try {
+                        resolve(extractClipStreamInfo(JSON.parse(jsonLine)));
+                    } catch {
+                        resolve(null);
+                    }
+                });
+            } catch {
+                resolve(null);
+            }
+        });
+    }
+};
 
 /** Fetch online video metadata without downloading. */
 export async function getOnlineVideoInfo(url: string, options: { browser?: string; proxy?: string } = {}): Promise<OnlineVideoInfo> {

@@ -12,6 +12,7 @@ import { videoFormatArgs } from '../src/llm/tools/download.ts';
 import catalog from '../src/i18n/catalog.cts';
 import { MESSAGES } from '../src/llm/messages.ts';
 import { taskManager } from '../src/core/task-manager.ts';
+import { clipStreamProbe } from '../src/core/tools.ts';
 import { destinationConflict } from '../src/core/publish-files.ts';
 
 /** A scripted provider: returns the queued replies in order and records what it was sent. */
@@ -107,6 +108,7 @@ test('an unavailable exact resolution stops without retrying at another resoluti
 });
 
 test('video clips distinguish an exact resolution from an explicit cap', async (t) => {
+    t.mock.method(clipStreamProbe, 'probe', async () => null);
     const downloader = t.mock.method(taskManager, 'spawnProcess', () => spawn(process.execPath, ['-e', '']));
     const url = 'https://example.com/v';
     for (const [request, operator] of [['2560x1440', '='], ['2560\u00D71440', '='], ['up to 1440p', '<=']]) {
@@ -144,6 +146,7 @@ test('every tool has a valid declaration and risk', () => {
 test('the agent downloads video and audio sections and reports the finished clip files', async (t) => {
     const folder = await makeFolder();
     t.after(() => fs.rm(folder, { recursive: true, force: true }));
+    t.mock.method(clipStreamProbe, 'probe', async () => null);
     const url = 'https://example.test/watch?v=clip&list=playlist';
     const bounds = { url, start_time: '1:15.250', end_time: '2:30.500' };
     const filenames = ['Clip.mp4', 'Clip.mp3'];
@@ -224,6 +227,7 @@ test('download_section rejects invalid requests before invoking yt-dlp', async (
 });
 
 test('download_section reports a failed clip when yt-dlp skips the download', async (t) => {
+    t.mock.method(clipStreamProbe, 'probe', async () => null);
     t.mock.method(taskManager, 'spawnProcess', () => spawn(process.execPath, ['-e', '']));
     const result = await getTool('download_section').run({
         url: 'https://example.test/clip', media_type: 'video', start_time: '10', end_time: '20'

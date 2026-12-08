@@ -5,9 +5,9 @@ import { getToolDeclarations } from '../src/llm/tool-registry.ts';
 import { OllamaProvider } from '../src/llm/providers/ollama.ts';
 import { OpenAICompatibleProvider } from '../src/llm/providers/openai-compatible.ts';
 import { createProvider } from '../src/llm/providers/index.ts';
-import { ProviderError } from '../src/llm/errors.ts';
+import { ProviderError, parseGoogleRetryDelayMs } from '../src/llm/errors.ts';
 import { requestJson, parseRetryAfterMs, DEFAULT_RETRIES, DEFAULT_RETRY_DELAY_MS } from '../src/llm/providers/http.ts';
-import { MAX_RETRY_AFTER_MS } from '../src/llm/limits.ts';
+import { MAX_RETRY_AFTER_MS, RATE_LIMIT_RETRIES } from '../src/llm/limits.ts';
 
 const TOOLS = [
     {
@@ -953,6 +953,129 @@ test('retry: 503 and 429 with Retry-After exceeding MAX_RETRY_AFTER_MS fail imme
             assert.match(err.message, /Wait 120 s/);
         }
     }
+});
+
+test('parseGoogleRetryDelayMs parses Protobuf durations and rejects invalid values', () => {
+    assert.equal(parseGoogleRetryDelayMs('5s'), 5000);
+    assert.equal(parseGoogleRetryDelayMs(' 1.25s '), 1250);
+    assert.equal(parseGoogleRetryDelayMs('250ms'), 250);
+    assert.equal(parseGoogleRetryDelayMs('0s'), 0);
+    for (const invalid of ['-5s', '5m', 'soon', '', null, undefined]) {
+        assert.equal(parseGoogleRetryDelayMs(invalid), null);
+    }
+});
+
+test('retry: Vertex AI 429 uses RetryInfo from JSON body when Retry-After header is absent', async () => {
+    const fetchImpl = fakeFetch([
+        {
+            status: 429,
+            json: [{
+                error: {
+                    code: 429,
+                    message: 'Resource exhausted. Please try again later.',
+                    status: 'RESOURCE_EXHAUSTED',
+                    details: [
+                        { '@type': 'type.googleapis.com/google.rpc.RetryInfo', retryDelay: '0.02s' },
+                        {
+                            '@type': 'type.googleapis.com/google.rpc.QuotaFailure',
+                            violations: [{ quotaId: 'RequestsPerMinutePerProject' }]
+                        }
+                    ]
+                }
+            }]
+        },
+        { json: { candidates: [{ content: { role: 'model', parts: [{ text: 'Recovered' }] }, finishReason: 'STOP' }] } }
+    ]);
+    const retries = [];
+    const started = Date.now();
+    const provider = createProvider({ type: 'vertex-ai', apiKey: 'key', retryDelayMs: 60000 }, { fetchImpl });
+    const reply = await provider.chat({ messages: userMessages, onRetry: (i) => retries.push(i) });
+    assert.equal(reply.text, 'Recovered');
+    assert.equal(fetchImpl.calls.length, 2);
+    assert.equal(retries[0].delayMs, 20);
+    assert.equal(retries[0].retries, RATE_LIMIT_RETRIES);
+    assert.ok(Date.now() - started < 5000, 'RetryInfo delay must override 60 s retryDelayMs');
+
+    const longFetch = fakeFetch([{
+        status: 429,
+        json: {
+            error: {
+                message: 'Resource exhausted.',
+                status: 'RESOURCE_EXHAUSTED',
+                details: [{ '@type': 'type.googleapis.com/google.rpc.RetryInfo', retryDelay: '90s' }]
+            }
+        }
+    }]);
+    const err = await createProvider({ type: 'vertex-ai', apiKey: 'key', retryDelayMs: 1 }, { fetchImpl: longFetch })
+        .chat({ messages: userMessages })
+        .catch((e) => e);
+    assert.equal(longFetch.calls.length, 1);
+    assert.equal(err.retryAfterMs, 90000);
+    assert.match(err.message, /Wait 90 s/);
+});
+
+test('retry: transient Vertex AI RESOURCE_EXHAUSTED retries up to RATE_LIMIT_RETRIES, while daily quotas fail fast', async () => {
+    const transient = {
+        status: 429,
+        json: {
+            error: {
+                code: 429,
+                message: 'Resource exhausted. Please try again later.',
+                status: 'RESOURCE_EXHAUSTED',
+                details: [{
+                    '@type': 'type.googleapis.com/google.rpc.QuotaFailure',
+                    violations: [{ quotaId: 'GenerateContentRequestsPerMinutePerProject' }]
+                }]
+            }
+        }
+    };
+    const okVertex = { json: { candidates: [{ content: { role: 'model', parts: [{ text: 'Done' }] }, finishReason: 'STOP' }] } };
+    const fetchImpl = fakeFetch([...Array(RATE_LIMIT_RETRIES).fill(transient), okVertex]);
+    const retries = [];
+    const reply = await createProvider({ type: 'vertex-ai', apiKey: 'key', retryDelayMs: 1 }, { fetchImpl })
+        .chat({ messages: userMessages, onRetry: (i) => retries.push(i) });
+    assert.equal(reply.text, 'Done');
+    assert.equal(fetchImpl.calls.length, RATE_LIMIT_RETRIES + 1);
+    assert.deepEqual(retries.map((r) => r.attempt), Array.from({ length: RATE_LIMIT_RETRIES }, (_, i) => i + 1));
+
+    // When retries are exhausted, the error surfaces QuotaFailure diagnostics.
+    const exhaustedFetch = fakeFetch(Array(RATE_LIMIT_RETRIES + 1).fill(transient));
+    const exhaustedErr = await createProvider({ type: 'vertex-ai', apiKey: 'key', retryDelayMs: 1 }, { fetchImpl: exhaustedFetch })
+        .chat({ messages: userMessages })
+        .catch((e) => e);
+    assert.equal(exhaustedErr.kind, 'rate_limit');
+    assert.match(exhaustedErr.message, /GenerateContentRequestsPerMinutePerProject/);
+    assert.equal(exhaustedFetch.calls.length, RATE_LIMIT_RETRIES + 1);
+
+    // Explicit retries: 0 disables transient 429 retries too.
+    const noRetryFetch = fakeFetch([transient, okVertex]);
+    await createProvider({ type: 'vertex-ai', apiKey: 'key', retries: 0, retryDelayMs: 1 }, { fetchImpl: noRetryFetch })
+        .chat({ messages: userMessages })
+        .catch(() => { });
+    assert.equal(noRetryFetch.calls.length, 1);
+
+    // Hard PerDay quota failures fail immediately without retrying.
+    const dailyFetch = fakeFetch([
+        {
+            status: 429,
+            json: {
+                error: {
+                    code: 429,
+                    message: 'Resource exhausted. Please try again later.',
+                    status: 'RESOURCE_EXHAUSTED',
+                    details: [{
+                        '@type': 'type.googleapis.com/google.rpc.QuotaFailure',
+                        violations: [{ quotaId: 'GenerateContentRequestsPerDayPerProject' }]
+                    }]
+                }
+            }
+        },
+        okVertex
+    ]);
+    await createProvider({ type: 'vertex-ai', apiKey: 'key', retryDelayMs: 1 }, { fetchImpl: dailyFetch })
+        .chat({ messages: userMessages })
+        .catch(() => { });
+    assert.equal(dailyFetch.calls.length, 1);
 });
 
 test('xAI uses the Responses API with native tool calling and fixed endpoint', async () => {

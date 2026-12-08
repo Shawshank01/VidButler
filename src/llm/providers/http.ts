@@ -1,6 +1,6 @@
 import { ProviderError, errorFromResponse } from '../errors.ts';
 import type { RetryInfo } from '../types.js';
-import { MAX_RETRY_AFTER_MS, MODEL_REQUEST_TIMEOUT_MS } from '../limits.ts';
+import { MAX_RETRY_AFTER_MS, MODEL_REQUEST_TIMEOUT_MS, RATE_LIMIT_RETRIES } from '../limits.ts';
 
 /**
  * Parse an HTTP `Retry-After` header (non-negative seconds or HTTP-date) into milliseconds.
@@ -59,7 +59,9 @@ function isTransient(err: unknown): err is ProviderError {
     if (err.retryable === false) return false;
     if (err.retryAfterMs !== null && err.retryAfterMs > MAX_RETRY_AFTER_MS) return false;
     if (err.kind === 'network') return true;
-    if (err.kind === 'rate_limit' && err.status === 429) return err.retryAfterMs !== null;
+    if (err.kind === 'rate_limit' && err.status === 429) {
+        return err.retryAfterMs !== null || err.retryable === true;
+    }
     return err.kind === 'server' && [500, 502, 503, 504].includes(err.status);
 }
 
@@ -141,12 +143,20 @@ async function withRetries<T>(
         try {
             return await attempt();
         } catch (err) {
-            if (n >= retries || !isTransient(err) || signal?.aborted) throw err;
-            const delayMs = err.retryAfterMs ?? retryDelayMs * 2 ** n;
+            if (!isTransient(err) || signal?.aborted) throw err;
+            const maxRetries = err.kind === 'rate_limit' && retries === DEFAULT_RETRIES
+                ? Math.max(retries, RATE_LIMIT_RETRIES)
+                : retries;
+            if (n >= maxRetries) throw err;
+            const baseDelay = err.retryAfterMs ?? retryDelayMs * 2 ** n;
+            const jitterMs = err.retryAfterMs === null && err.kind === 'rate_limit' && baseDelay >= 100
+                ? Math.round(Math.random() * Math.min(1000, baseDelay * 0.25))
+                : 0;
+            const delayMs = baseDelay + jitterMs;
             if (onRetry) {
                 onRetry({
                     attempt: n + 1,
-                    retries,
+                    retries: maxRetries,
                     delayMs,
                     reason: err.status ? `HTTP ${err.status}` : 'connection problem'
                 });

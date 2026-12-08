@@ -1,5 +1,7 @@
 import { MESSAGES } from '../messages.ts';
-import { aacEncoderArgs, isH264VideoToolboxError, videoBitrate } from '../../core/encoding.ts';
+import { CLIP_PROBE_TIMEOUT_MS } from '../limits.ts';
+import { clipStreamProbe } from '../../core/tools.ts';
+import { aacEncoderArgs, clipVideoBitrate, isH264VideoToolboxError } from '../../core/encoding.ts';
 import { validateEnum, validateIntRange, validateTimestamp, validateUrl, ValidationError } from '../validate.ts';
 import { AUDIO_FORMATS, defineTool, runDownload, urlProperty } from './common.ts';
 import type { ToolContext } from './common.ts';
@@ -13,16 +15,27 @@ const AUDIO_TOOLBOX_ERRORS = [
     /\[aost#[^\]\n]+\/aac_at @ [^\]\n]+\].*(?:Error while opening|Could not open) encoder/i
 ];
 
+function extractFormatSelectionArgs(args: string[]) {
+    const selected: string[] = [];
+    for (let i = 0; i < args.length; i += 1) {
+        if ((args[i] === '-f' || args[i] === '--format-sort') && i + 1 < args.length) {
+            selected.push(args[i], args[i + 1]);
+            i += 1;
+        }
+    }
+    return selected;
+}
+
 function downloadWithOutputArgs(specific: string[], url: string, ctx: ToolContext, outputArgs: string[]) {
     return runDownload([...specific, '--downloader-args', `ffmpeg_o:${outputArgs.join(' ')}`], url, ctx);
 }
 
-async function downloadMacAacClip(specific: string[], url: string, ctx: ToolContext, { mediaType, maxHeight }: {
+async function downloadMacAacClip(specific: string[], url: string, ctx: ToolContext, { mediaType, videoBitrateTarget }: {
     mediaType: 'video' | 'audio';
-    maxHeight?: number;
+    videoBitrateTarget?: string;
 }): ReturnType<typeof runDownload> {
     const video = mediaType === 'video';
-    const videoArgs = video ? ['-b:v', videoBitrate('h264', maxHeight)] : ['-vn'];
+    const videoArgs = video ? ['-b:v', videoBitrateTarget ?? clipVideoBitrate()] : ['-vn'];
     // AAC uses an MP4 intermediate even for sources such as WebM. yt-dlp remuxes
     // it to the requested extension when the source-based extension differs.
     const remux = video && !specific.includes('--remux-video') ? ['--remux-video', 'mp4'] : [];
@@ -101,11 +114,23 @@ export const downloadSectionTool = defineTool({
         }
         specific.push('-o', `%(title).140B [%(id).40B] [clip ${start}-${end} ${variant}].%(ext)s`);
 
+        let targetBitrate: string | undefined;
+        if (container === 'mp4') {
+            const probed = await clipStreamProbe.probe(url, extractFormatSelectionArgs(specific), {
+                browser: ctx.browser,
+                proxy: ctx.proxy,
+                signal: ctx.signal,
+                timeoutMs: CLIP_PROBE_TIMEOUT_MS
+            });
+            ctx.signal?.throwIfAborted();
+            targetBitrate = clipVideoBitrate({ requestedHeight: height ?? maxHeight, probed });
+        }
+
         const outputArgs = [...CLIP_OUTPUT_ARGS];
         if (mediaType === 'audio') outputArgs.push('-vn');
-        if (container === 'mp4') outputArgs.push('-b:v', videoBitrate('h264', height ?? maxHeight));
+        if (targetBitrate) outputArgs.push('-b:v', targetBitrate);
         const result = process.platform === 'darwin' && (container === 'mp4' || format === 'm4a')
-            ? await downloadMacAacClip(specific, url, ctx, { mediaType, maxHeight: height ?? maxHeight })
+            ? await downloadMacAacClip(specific, url, ctx, { mediaType, videoBitrateTarget: targetBitrate })
             : await downloadWithOutputArgs(specific, url, ctx, outputArgs);
         if (result.ok && result.files.length === 0) {
             return { ...result, ok: false, error: MESSAGES.noClipSaved };
