@@ -1,7 +1,7 @@
 {
   "yt-dlp": "2026.12.06",
   "ffmpeg": "9.1",
-  "deno": "2.9.8",
+  "deno": "2.9.9",
   "dav1d": {
     "version": "1.5.5",
     "sha256": "ca96b1d0ba3f01f55de7231d775892b64994ba061aaeeaaa4f662a390b3abf9e"
