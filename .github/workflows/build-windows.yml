@@ -11,7 +11,7 @@ on:
         - store
         default: installer
       submit_to_store:
-        description: Submit the Store packages for Microsoft certification (main branch only)
+        description: Manually submit the Store packages for Microsoft certification (main branch only)
         type: boolean
         default: false
 
@@ -116,7 +116,7 @@ jobs:
   submit:
     name: Submit VidButler to the Microsoft Store
     needs: build
-    if: inputs.package == 'store' && inputs.submit_to_store && github.ref == 'refs/heads/main'
+    if: github.event_name == 'workflow_dispatch' && inputs.package == 'store' && inputs.submit_to_store && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     environment: microsoft-store

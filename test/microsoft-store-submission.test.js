@@ -19,6 +19,7 @@ const app = {
     publisherName: build.appx.publisher,
     lastPublishedApplicationSubmission: { id: '1' },
 };
+
 const published = {
     pricing: { priceId: 'Free' },
     listings: { 'en-us': { baseListing: { title: 'VidButler' } } },
@@ -54,6 +55,20 @@ async function fixture(t, files, replies) {
     });
     return { dir, requests, run };
 }
+
+test('the Store workflow requires an explicit submission request from main', async () => {
+    const workflow = await readFile(new URL('../.github/workflows/build-windows.yml', import.meta.url), 'utf8');
+    assert.match(workflow, /^on:\n {2}workflow_dispatch:/m);
+    assert.match(workflow, /^ {6}submit_to_store:\n {8}description: .+\n {8}type: boolean\n {8}default: false$/m);
+
+    const condition = workflow.match(/^ {2}submit:\n(?: {4}.+\n)*? {4}if: (.+)$/m)?.[1];
+    assert.deepEqual(condition?.split(' && '), [
+        "github.event_name == 'workflow_dispatch'",
+        "inputs.package == 'store'",
+        'inputs.submit_to_store',
+        "github.ref == 'refs/heads/main'",
+    ]);
+});
 
 test('Store submissions upload both architectures in one ZIP before committing', { skip: process.platform === 'win32' }, async (t) => {
     const draft = { ...published, id: '2', fileUploadUrl: uploadUrl };
