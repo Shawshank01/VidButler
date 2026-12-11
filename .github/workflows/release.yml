@@ -236,8 +236,8 @@ jobs:
         echo "Fetching annotated tag message for $TAG_NAME..."
         # Try to read tag annotation locally first
         git tag -l --format='%(contents)' "$TAG_NAME" > release_notes.txt 2>/dev/null || true
-        # Remove PGP signature block if present
-        sed -i '/-----BEGIN PGP SIGNATURE-----/,$d' release_notes.txt
+        # Remove tag signature block if present (PGP, SSH, or X.509)
+        sed -i -E '/^-----BEGIN (PGP SIGNATURE|SSH SIGNATURE|SIGNED MESSAGE)-----$/,$d' release_notes.txt
         # Trim leading/trailing whitespace/newlines
         sed -i -e :a -e '/^\n*$/{$d;N;ba' -e '}' release_notes.txt
         echo "Release notes content:"

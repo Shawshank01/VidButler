@@ -47,3 +47,33 @@ test("release publishes the builder's x64 and ARM64 Linux manifests separately",
   assert.match(workflow, /^\s+cp dist\/\*\/latest-linux\.yml release_assets\/latest-linux\.yml$/m);
   assert.match(workflow, /^\s+cp dist\/\*\/latest-linux-arm64\.yml release_assets\/latest-linux-arm64\.yml$/m);
 });
+
+test("release strips PGP, SSH, and X.509 tag signatures from release notes", async () => {
+  const workflow = await readFile(new URL("../.github/workflows/release.yml", import.meta.url), "utf8");
+  const match = workflow.match(/^\s+sed -i -E '\/(.+?)\/,\$d' release_notes\.txt$/m);
+  assert.ok(match, "release workflow strips signature blocks with sed -i -E");
+
+  const headerPattern = new RegExp(match[1]);
+  const stripSignature = (content) => {
+    const lines = content.split("\n");
+    const index = lines.findIndex((line) => headerPattern.test(line));
+    return (index === -1 ? lines : lines.slice(0, index)).join("\n").trimEnd();
+  };
+
+  assert.equal(
+    stripSignature("Release 5.4.2\n-----BEGIN SSH SIGNATURE-----\nabc\n-----END SSH SIGNATURE-----\n"),
+    "Release 5.4.2",
+  );
+  assert.equal(
+    stripSignature("# Bug Fix\n- Fixed bug\n-----BEGIN PGP SIGNATURE-----\nxyz\n-----END PGP SIGNATURE-----\n"),
+    "# Bug Fix\n- Fixed bug",
+  );
+  assert.equal(
+    stripSignature("Release 5.4.3\n-----BEGIN SIGNED MESSAGE-----\nxyz\n-----END SIGNED MESSAGE-----\n"),
+    "Release 5.4.3",
+  );
+  assert.equal(
+    stripSignature("# What's New\n- Item 1\n"),
+    "# What's New\n- Item 1",
+  );
+});
