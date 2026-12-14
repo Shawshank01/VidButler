@@ -55,7 +55,7 @@
   "devDependencies": {
     "@electron/asar": "4.3.4",
     "@eslint/js": "^10.0.1",
-    "@types/node": "^26.6.11",
+    "@types/node": "^26.6.12",
     "electron": "^45.7.0",
     "electron-builder": "^26.18.1",
     "eslint": "^10.16.0",
