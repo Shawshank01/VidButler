@@ -59,7 +59,7 @@
     "electron": "^45.8.2",
     "electron-builder": "^26.18.1",
     "eslint": "^10.17.0",
-    "globals": "^17.15.0",
+    "globals": "^17.15.1",
     "typescript": "^6.0.3",
     "typescript-eslint": "^8.76.0"
   },
